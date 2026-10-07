@@ -3,9 +3,13 @@ REM Lancador de scripts do Tree Risk AI
 REM Uso: executar.bat <nome_do_script>
 REM Ex:  executar.bat scripts\preparar_dados.py
 
-REM --- Detecta Python: venv local > PATH python > py launcher ---
+REM --- Detecta Python: venv do projeto (ver requirements.txt) > venv local > PATH python > py launcher ---
 set SCRIPT=%1
 
+if exist "%USERPROFILE%\Envs\tree_risk_ai\Scripts\python.exe" (
+    set PYTHON=%USERPROFILE%\Envs\tree_risk_ai\Scripts\python.exe
+    goto :found
+)
 if exist "%~dp0.venv\Scripts\python.exe" (
     set PYTHON=%~dp0.venv\Scripts\python.exe
     goto :found
