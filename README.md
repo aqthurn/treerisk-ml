@@ -192,3 +192,66 @@ termina. No Linux/Mac, troque `${PWD}\dataset` por `$(pwd)/dataset`.
 | 1 | levantamento_pavimento | calçada levantada/rachada por raiz |
 | 2 | poda | marcas/necessidade de poda |
 | 3 | raiz_exposta | raízes expostas ou superficiais |
+
+---
+
+## 10. Portal de envio de fotos pelo público
+
+Página estática (`portal/`, publicada no GitHub Pages) onde qualquer pessoa envia
+fotos de árvores. As fotos vão para um armazenamento **privado** no Supabase
+(plano gratuito) e só a equipe as baixa, com `scripts/importar_envios.py`.
+
+```
+portal/                       ← o site (HTML/CSS/JS, sem build)
+  config.js                   ← URL do Supabase + chave PUBLICÁVEL
+supabase/setup.sql            ← bucket, tabela e regras de segurança
+scripts/importar_envios.py    ← baixa os envios para triagem
+.github/workflows/portal.yml  ← publica portal/ no GitHub Pages
+```
+
+O navegador reduz cada foto (maior lado 2048 px) e a recodifica em JPEG antes de
+enviar. Isso **apaga o EXIF, incluindo o GPS**, e já entrega JPG mesmo quando a
+foto veio de iPhone. O público só consegue **enviar**: não lê, não lista e não
+apaga nada.
+
+### Configuração (uma vez)
+
+1. Crie um projeto em <https://supabase.com> (região São Paulo).
+2. **SQL Editor** → cole `supabase/setup.sql` → **Run**.
+3. **Project Settings → API Keys**: copie a *Project URL* e a chave **publicável**
+   (`sb_publishable_...` ou `anon`) para `portal/config.js`. Preencha também `contato`.
+   A página se recusa a funcionar se receber a chave secreta por engano.
+4. Na raiz do projeto, crie um arquivo `.env` (já está no `.gitignore`):
+   ```
+   SUPABASE_URL=https://xxxx.supabase.co
+   SUPABASE_SECRET_KEY=sb_secret_...
+   ```
+5. GitHub → **Settings → Pages → Source: GitHub Actions**. Faça push. O site sai em
+   `https://aqthurn.github.io/treerisk-ml/` (o repositório precisa ser público).
+
+Teste local: `python -m http.server 8000 -d portal` e abra <http://localhost:8000>.
+
+### Importar os envios
+
+```powershell
+python scripts/importar_envios.py --listar                # o que está pendente
+python scripts/importar_envios.py --pre-anotar --limpar   # baixa, sugere caixas, libera espaço
+```
+
+Saída em `dataset/entrada_publico/` (fora do git):
+
+| pasta/arquivo | conteúdo |
+|---|---|
+| `fotos/` | fotos novas, `pub_<id>.jpg` |
+| `duplicatas/` | fotos que já existem no pool (mesmo dHash do `formatar_imagens.py`) |
+| `pre_anotacoes/` | sugestões do modelo + `labels.txt` para importar no makesense.ai |
+| `envios_publico.csv` | sinais marcados, região, bairro, data e código do envio |
+
+Depois: faça a triagem em `fotos/`, anote (as pré-anotações são só **sugestões**)
+e exporte as labels para dentro de `fotos/`. Por fim:
+`python scripts/formatar_imagens.py dataset/entrada_publico/fotos --mover`.
+O `mapeamento.csv` registra `pub_<id>` → `img_NNNN`, o que preserva a origem de
+cada foto.
+
+**Pedido de remoção (LGPD):** a pessoa informa o código de 8 letras mostrado ao
+concluir o envio. Procure por ele na coluna `codigo_envio` do `envios_publico.csv`.

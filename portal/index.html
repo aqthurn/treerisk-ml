@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CLaP-R — Envie fotos de árvores para a pesquisa</title>
+  <meta name="description" content="Envie fotos de árvores urbanas com cavidades, raízes expostas, calçadas levantadas ou marcas de poda para o CLaP-R, um dataset aberto de visão computacional.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2213%22 r=%2211%22 fill=%22%232f6b4f%22/%3E%3Crect x=%2214%22 y=%2220%22 width=%224%22 height=%2210%22 fill=%22%236b4a2f%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+<header class="topo">
+  <div class="largura">
+    <p class="selo">CLaP-R Dataset · pesquisa aberta</p>
+    <h1>Ajude a pesquisa a reconhecer sinais de risco em árvores urbanas</h1>
+    <p class="lead">
+      Fotografou uma árvore com <strong>cavidade</strong>, <strong>raiz exposta</strong>,
+      <strong>calçada levantada</strong> ou <strong>marca de poda</strong>? Envie aqui.
+      As fotos ampliam um conjunto de dados aberto usado para treinar modelos de visão
+      computacional que apoiam a inspeção da arborização urbana.
+    </p>
+    <a class="botao botao-claro" href="#enviar">Enviar fotos</a>
+  </div>
+</header>
+
+<main class="largura">
+
+  <aside class="alerta" role="note">
+    <strong>Árvore com risco imediato de queda?</strong>
+    Este portal não é canal de emergência e ninguém acompanha os envios em tempo real.
+    Em São Paulo, ligue <a href="tel:156">156</a> (Prefeitura) ou
+    <a href="tel:199">199</a> (Defesa Civil). Em caso de perigo, <a href="tel:193">193</a> (Bombeiros).
+  </aside>
+
+  <section aria-labelledby="t-sinais">
+    <h2 id="t-sinais">O que fotografar</h2>
+    <p>Buscamos fotos com pelo menos um destes quatro sinais. Os exemplos abaixo mostram, em caixas coloridas, como eles são marcados no dataset.</p>
+    <div class="cartoes">
+      <figure class="cartao">
+        <img src="img/cavidade.jpg" alt="Tronco com uma cavidade oval, marcada por uma caixa vermelha" loading="lazy" width="600" height="800">
+        <figcaption><strong>Cavidade</strong> Oco, buraco ou abertura no tronco ou nos galhos.</figcaption>
+      </figure>
+      <figure class="cartao">
+        <img src="img/levantamento_pavimento.jpg" alt="Calçada quebrada e levantada ao redor da base de uma árvore, marcada por uma caixa azul" loading="lazy" width="600" height="800">
+        <figcaption><strong>Levantamento de pavimento</strong> Calçada erguida, rachada ou quebrada pelas raízes.</figcaption>
+      </figure>
+      <figure class="cartao">
+        <img src="img/poda.jpg" alt="Galho grosso cortado, com o anel de madeira exposto, marcado por uma caixa verde" loading="lazy" width="600" height="800">
+        <figcaption><strong>Poda</strong> Marcas de corte de galhos, recentes ou antigas.</figcaption>
+      </figure>
+      <figure class="cartao">
+        <img src="img/raiz_exposta.jpg" alt="Raiz grossa saindo do solo junto ao meio-fio, marcada por uma caixa amarela" loading="lazy" width="600" height="800">
+        <figcaption><strong>Raiz exposta</strong> Raízes grossas aparentes acima do solo.</figcaption>
+      </figure>
+    </div>
+
+    <h3>Dicas para uma boa foto</h3>
+    <ul class="dicas">
+      <li>Enquadre o sinal de perto, mas deixe um pouco da árvore ao redor para dar contexto.</li>
+      <li>Se puder, mande também uma foto da árvore inteira.</li>
+      <li>Fotografe de dia e evite contraluz forte.</li>
+      <li>Evite pessoas, rostos e placas de carro no quadro.</li>
+      <li>Não entre na rua nem se arrisque para conseguir o ângulo.</li>
+    </ul>
+  </section>
+
+  <section id="enviar" aria-labelledby="t-enviar">
+    <h2 id="t-enviar">Enviar fotos</h2>
+
+    <p id="aviso-config" class="aviso-erro" hidden>
+      O portal ainda está sendo configurado e não aceita envios no momento.
+    </p>
+
+    <form id="form" novalidate>
+      <div class="campo">
+        <label for="fotos" class="rotulo">Fotos <span class="obrig">(obrigatório, até 10)</span></label>
+        <p class="ajuda" id="ajuda-fotos">Use fotos de uma mesma árvore por envio. Antes de enviar, o seu aparelho reduz o tamanho das fotos e apaga a localização GPS e os demais metadados.</p>
+        <label class="soltar" for="fotos">
+          <span class="soltar-texto">Toque ou clique para tirar ou escolher fotos</span>
+          <input id="fotos" name="fotos" type="file" accept="image/*" multiple aria-describedby="ajuda-fotos">
+        </label>
+        <ul id="previas" class="previas" aria-live="polite"></ul>
+      </div>
+
+      <fieldset class="campo">
+        <legend class="rotulo">Quais sinais aparecem? <span class="opc">(opcional)</span></legend>
+        <div class="opcoes">
+          <label class="opcao"><input type="checkbox" name="sinais" value="cavidade"> Cavidade</label>
+          <label class="opcao"><input type="checkbox" name="sinais" value="levantamento_pavimento"> Levantamento de pavimento</label>
+          <label class="opcao"><input type="checkbox" name="sinais" value="poda"> Poda</label>
+          <label class="opcao"><input type="checkbox" name="sinais" value="raiz_exposta"> Raiz exposta</label>
+          <label class="opcao"><input type="checkbox" name="sinais" value="nao_sei"> Não sei dizer</label>
+        </div>
+      </fieldset>
+
+      <div class="campo duas">
+        <div>
+          <label for="zona" class="rotulo">Região <span class="opc">(opcional)</span></label>
+          <select id="zona" name="zona">
+            <option value="">Prefiro não informar</option>
+            <option value="centro">Centro</option>
+            <option value="norte">Zona Norte</option>
+            <option value="sul">Zona Sul</option>
+            <option value="leste">Zona Leste</option>
+            <option value="oeste">Zona Oeste</option>
+            <option value="outro_municipio">Outro município</option>
+          </select>
+        </div>
+        <div>
+          <label for="bairro" class="rotulo">Bairro <span class="opc">(opcional)</span></label>
+          <input id="bairro" name="bairro" type="text" maxlength="60" autocomplete="off" placeholder="ex.: Mooca">
+        </div>
+      </div>
+
+      <div class="campo consentimento">
+        <label class="opcao">
+          <input id="consentimento" type="checkbox" required>
+          <span>
+            Declaro que tirei estas fotos e autorizo o seu uso no CLaP-R Dataset, inclusive a publicação
+            em repositório aberto sob a licença
+            <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>.
+            As fotos não mostram pessoas identificáveis.
+            <a href="#privacidade">Ver como os dados são tratados</a>.
+          </span>
+        </label>
+      </div>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <button id="enviar-btn" class="botao" type="submit">Enviar fotos</button>
+    </form>
+
+    <div id="sucesso" class="sucesso" hidden tabindex="-1">
+      <h3>Obrigado! Suas fotos foram recebidas.</h3>
+      <p>Código do envio: <strong id="codigo" class="codigo"></strong></p>
+      <p class="ajuda">Guarde este código. Ele é a única forma de identificar o seu envio caso você queira pedir a remoção das fotos.</p>
+      <button id="novo-envio" class="botao botao-sec" type="button">Enviar outras fotos</button>
+    </div>
+  </section>
+
+  <section id="privacidade" aria-labelledby="t-priv">
+    <h2 id="t-priv">Privacidade e uso dos dados</h2>
+    <dl class="faq">
+      <dt>O que é guardado?</dt>
+      <dd>As fotos (reduzidas e sem metadados), os sinais que você marcou, a região e o bairro, se informados, e a data do envio. Não pedimos nome, e-mail nem telefone.</dd>
+      <dt>E a localização da foto?</dt>
+      <dd>A localização GPS gravada pelo celular é apagada no seu próprio aparelho, antes do envio. Só guardamos a região e o bairro que você escolher informar.</dd>
+      <dt>Quem vê as fotos?</dt>
+      <dd>As fotos chegam primeiro a um armazenamento privado, acessível só à equipe de pesquisa. Elas passam por triagem, e as aprovadas são anotadas e publicadas no dataset aberto, sem os dados do formulário que pudessem identificar o local exato.</dd>
+      <dt>Posso pedir a remoção?</dt>
+      <dd id="remocao">Sim. Informe o código que aparece ao concluir o envio.</dd>
+    </dl>
+  </section>
+
+</main>
+
+<footer class="rodape">
+  <div class="largura">
+    <p>CLaP-R: dataset anotado para detecção de cavidade, levantamento de pavimento, poda e raiz exposta em árvores urbanas por visão computacional. Projeto de pesquisa da Universidade Paulista (UNIP) e da Universidade São Judas Tadeu (USJT).</p>
+    <p><a id="link-repo" href="https://github.com/aqthurn/treerisk-ml">Código e dataset</a></p>
+  </div>
+</footer>
+
+</body>
+</html>

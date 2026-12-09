@@ -39,3 +39,8 @@ modelos/*.pt
 // Jupyter
 .ipynb_checkpoints/
 CLAUDE.md
+# Pacote do dataset para o Colab (gerado por scripts/empacotar_colab.py)
+dataset_colab.zip
+# Portal de envios: credenciais e fotos do publico (privadas ate a triagem)
+.env
+dataset/entrada_publico/
