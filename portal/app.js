@@ -139,8 +139,8 @@ inputFotos.addEventListener('change', async () => {
   const novos = [...inputFotos.files];
   inputFotos.value = '';
   const vagas = MAX_FOTOS - fotos.length;
-  if (novos.length > vagas) mostrarStatus(`Máximo de ${MAX_FOTOS} fotos por envio. Algumas foram ignoradas.`, true);
-  else mostrarStatus('');
+  if (novos.length > vagas) erroCampo('fotos', `O limite é de ${MAX_FOTOS} fotos por envio. As excedentes ficaram de fora; envie-as num segundo envio.`);
+  else erroCampo('fotos', '');
   for (const arq of novos.slice(0, Math.max(0, vagas))) {
     fotos.push(await processar(arq));
     desenharPrevias();
@@ -153,6 +153,24 @@ function mostrarStatus(texto, erro = false) {
   status.textContent = texto;
   status.classList.toggle('erro', erro);
 }
+
+// Erro exibido logo abaixo do campo a que se refere ('fotos' ou 'termo').
+function erroCampo(campo, texto) {
+  const el = $(`#erro-${campo}`);
+  el.textContent = texto;
+  el.hidden = !texto;
+  const controle = campo === 'fotos' ? inputFotos : $('#consentimento');
+  if (texto) controle.setAttribute('aria-invalid', 'true');
+  else controle.removeAttribute('aria-invalid');
+  if (campo === 'fotos') $('.soltar').classList.toggle('invalido', Boolean(texto));
+}
+
+$('#consentimento').addEventListener('change', (e) => { if (e.target.checked) erroCampo('termo', ''); });
+
+// Avisa antes de sair da pagina com fotos escolhidas e ainda nao enviadas.
+window.addEventListener('beforeunload', (e) => {
+  if (fotos.some((f) => f.blob)) { e.preventDefault(); e.returnValue = ''; }
+});
 
 async function enviarFoto(f, meta) {
   const caminho = `pendentes/${f.id}.jpg`;
@@ -184,8 +202,15 @@ form.addEventListener('submit', async (ev) => {
   if (!configurado || chaveInsegura) return;
 
   const validas = fotos.filter((f) => f.blob);
-  if (!validas.length) { mostrarStatus('Escolha pelo menos uma foto válida.', true); inputFotos.focus(); return; }
-  if (!$('#consentimento').checked) { mostrarStatus('Para enviar, é preciso aceitar o termo de uso.', true); $('#consentimento').focus(); return; }
+  const semFoto = !validas.length;
+  const semTermo = !$('#consentimento').checked;
+  erroCampo('fotos', semFoto ? 'Escolha pelo menos uma foto em JPG, PNG ou outro formato de imagem comum.' : '');
+  erroCampo('termo', semTermo ? 'Marque esta caixa para autorizar o uso das fotos.' : '');
+  if (semFoto || semTermo) {
+    mostrarStatus('');
+    (semFoto ? inputFotos : $('#consentimento')).focus();   // foca o primeiro erro
+    return;
+  }
 
   const meta = {
     lote: form.dataset.lote || crypto.randomUUID(),   // mantem o lote se for reenvio apos falha
@@ -212,7 +237,8 @@ form.addEventListener('submit', async (ev) => {
   botao.disabled = false;
 
   if (falhas) {
-    mostrarStatus(`${falhas} foto(s) não puderam ser enviadas. Verifique a conexão e toque em "Enviar fotos" de novo. As que já foram enviadas não serão repetidas.`, true);
+    const quantas = falhas === 1 ? '1 foto não pôde ser enviada' : `${falhas} fotos não puderam ser enviadas`;
+    mostrarStatus(`${quantas}. Verifique a conexão e toque em “Enviar fotos” de novo; as que já foram enviadas não serão repetidas.`, true);
     return;
   }
   mostrarStatus('');
