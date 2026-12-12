@@ -207,6 +207,8 @@ portal/                       ← o site (HTML/CSS/JS, sem build)
 supabase/setup.sql            ← bucket, tabela e regras de segurança
 scripts/importar_envios.py    ← baixa os envios para triagem
 .github/workflows/portal.yml  ← publica portal/ no GitHub Pages
+scripts/verificar_portal.py   ← confere se o site e o banco respondem
+.github/workflows/verificar-portal.yml  ← roda essa verificação todo dia
 ```
 
 O navegador reduz cada foto (maior lado 2048 px) e a recodifica em JPEG antes de
@@ -254,4 +256,15 @@ O `mapeamento.csv` registra `pub_<id>` → `img_NNNN`, o que preserva a origem d
 cada foto.
 
 **Pedido de remoção (LGPD):** a pessoa informa o código de 8 letras mostrado ao
-concluir o envio. Procure por ele na coluna `codigo_envio` do `envios_publico.csv`.
+concluir o envio. O comando abaixo mostra o que existe desse envio; com `--confirmar`, apaga do
+Supabase e de `dataset/entrada_publico/`. Fotos que já entraram no dataset são
+apenas listadas, para você conferir e apagar à mão.
+
+```powershell
+python scripts/importar_envios.py --remover A1B2C3D4
+python scripts/importar_envios.py --remover A1B2C3D4 --confirmar
+```
+
+**Limites contra spam:** 300 fotos por hora e 800 MB guardados, somando todos os
+envios (função `envio_liberado` em `supabase/setup.sql`). Antes de uma ação com
+muita gente, aumente o limite por hora e rode o arquivo de novo no SQL Editor.

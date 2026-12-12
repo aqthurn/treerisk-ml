@@ -23,6 +23,8 @@ Uso:
   python scripts/importar_envios.py --listar          (so mostra o que ha pendente)
   python scripts/importar_envios.py
   python scripts/importar_envios.py --pre-anotar --limpar
+  python scripts/importar_envios.py --remover A1B2C3D4              (so mostra o que seria apagado)
+  python scripts/importar_envios.py --remover A1B2C3D4 --confirmar  (apaga de verdade)
 
 Depois da importacao:
   1. Triagem: apague de fotos/ o que nao servir (sem sinal, pessoas, placas, borrada)
@@ -31,7 +33,7 @@ Depois da importacao:
   3. python scripts/formatar_imagens.py dataset/entrada_publico/fotos --mover
 """
 
-import os, sys, csv, json, argparse, shutil
+import os, re, sys, csv, json, argparse, shutil
 import urllib.request, urllib.error, urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,8 +41,8 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import ROOT, IMAGES_DIR, CLASSES, MODEL_PATH
-from formatar_imagens import _dhash, _hashes_existentes, _duplicata, _abrir_e_orientar, LIMIAR_DHASH
+from config import ROOT, IMAGES_DIR, LABELS_DIR, CLASSES, MODEL_PATH
+from formatar_imagens import _carregar_mapeamento_existente, _dhash, _hashes_existentes, _duplicata, _abrir_e_orientar, LIMIAR_DHASH
 
 BUCKET   = 'envios'
 TABELA   = 'envios'
@@ -102,6 +104,17 @@ class Supabase:
                                     'order': 'criado_em.asc', 'limit': '1000'})
         return json.loads(self._req('GET', f'/rest/v1/{TABELA}?{q}'))
 
+    def do_codigo(self, codigo: str) -> list[dict]:
+        # o codigo sao os 8 primeiros digitos do lote (uuid): busca pela faixa correspondente
+        c = codigo.lower()
+        q = urllib.parse.urlencode([('select', '*'),
+                                    ('lote', f'gte.{c}-0000-0000-0000-000000000000'),
+                                    ('lote', f'lte.{c}-ffff-ffff-ffff-ffffffffffff')])
+        return json.loads(self._req('GET', f'/rest/v1/{TABELA}?{q}'))
+
+    def apagar_registro(self, id_: str) -> None:
+        self._req('DELETE', f'/rest/v1/{TABELA}?id=eq.{id_}', cab={'Prefer': 'return=minimal'})
+
     def baixar(self, arquivo: str) -> bytes:
         return self._req('GET', f'/storage/v1/object/authenticated/{BUCKET}/{urllib.parse.quote(arquivo)}')
 
@@ -125,6 +138,102 @@ def _registrar(linhas: list[dict]) -> Path:
             w.writeheader()
         w.writerows(linhas)
     return csv_path
+
+
+def _nome_local(id_: str) -> str:
+    return f"pub_{id_.replace('-', '')[:12]}.jpg"
+
+
+# ---------------------------------------------------------------- remocao a pedido (LGPD)
+
+def remover(codigo: str, confirmar: bool) -> None:
+    codigo = codigo.strip().upper()
+    if not re.fullmatch(r'[0-9A-F]{8}', codigo):
+        print("ERRO: o codigo do envio tem 8 caracteres, de 0 a 9 e de A a F (ex.: 7DDA4C98).")
+        sys.exit(1)
+
+    sb = Supabase(*_credenciais())
+    try:
+        remotos = sb.do_codigo(codigo)
+    except RuntimeError as ex:
+        print(f"ERRO ao consultar os envios: {ex}")
+        sys.exit(1)
+
+    csv_path = DESTINO / 'envios_publico.csv'
+    linhas = []
+    if csv_path.exists():
+        with open(csv_path, newline='', encoding='utf-8') as f:
+            linhas = list(csv.DictReader(f))
+    do_lote = [l for l in linhas if l['codigo_envio'] == codigo]
+
+    ids = sorted({e['id'] for e in remotos} | {l['id'] for l in do_lote})
+    if not ids:
+        print(f"Nenhum envio com o codigo {codigo}.")
+        return
+
+    nomes = {_nome_local(i) for i in ids}
+    locais = []
+    for nome in sorted(nomes):
+        txt = Path(nome).with_suffix('.txt').name
+        locais += [p for p in (DESTINO / 'fotos' / nome, DESTINO / 'fotos' / txt,
+                               DESTINO / 'duplicatas' / nome, DESTINO / 'pre_anotacoes' / txt)
+                   if p.exists()]
+    # numa DUPLICATA, nome_novo e a foto que ja existia no pool, e nao a desta pessoa
+    no_pool = sorted({m['nome_novo'] for m in _carregar_mapeamento_existente()
+                      if m['nome_anterior'] in nomes and not m['obs'].startswith('DUPLICATA')})
+
+    print(f"Envio {codigo}: {len(ids)} foto(s)")
+    print(f"  no Supabase        : {len(remotos)}")
+    print(f"  arquivos importados: {len(locais)}")
+    for p in locais:
+        print(f"    {p.relative_to(ROOT)}")
+
+    if not confirmar:
+        print("\nNada foi apagado. Para apagar, repita o comando com --confirmar.")
+    else:
+        erros = presos = 0
+        for e in remotos:
+            try:
+                try:
+                    sb.apagar(e['arquivo'])
+                except RuntimeError as ex:
+                    if not re.search(r'HTTP 404|"statusCode":\s*"?404', str(ex)):   # ja apagada com --limpar
+                        raise
+                sb.apagar_registro(e['id'])
+            except RuntimeError as ex:
+                print(f"  ERRO {e['id'][:8]}: {ex}")
+                erros += 1
+        for p in locais:
+            try:
+                p.unlink()
+            except OSError as ex:   # no Windows, foto aberta em outro programa
+                print(f"  ERRO {p.name}: {ex.strerror}")
+                presos += 1
+        if do_lote and not (erros or presos):
+            hoje = datetime.now().strftime('%Y-%m-%d')
+            for l in do_lote:
+                l.update(zona='', bairro='', obs=f'removido a pedido em {hoje}')
+            tmp = csv_path.with_suffix('.tmp')
+            with open(tmp, 'w', newline='', encoding='utf-8') as f:
+                w = csv.DictWriter(f, fieldnames=CAMPOS_CSV)
+                w.writeheader()
+                w.writerows(linhas)
+            tmp.replace(csv_path)
+        print(f"\nApagadas do Supabase: {len(remotos) - erros}   Arquivos locais apagados: {len(locais) - presos}")
+        if erros or presos:
+            print("A remocao ficou incompleta. Feche as fotos abertas, se houver, e rode o comando de novo.")
+
+    if no_pool:
+        print("\nATENCAO: estas fotos ja entraram no dataset e NAO sao apagadas por este script.")
+        print("Confira cada uma e apague a imagem e a label de todas as pastas abaixo:")
+        for nome in no_pool:
+            stem = Path(nome).stem
+            achados = sorted(IMAGES_DIR.glob(f'*/{stem}.jpg')) + sorted(LABELS_DIR.glob(f'*/{stem}.txt'))
+            print(f"  {nome}: " + (', '.join(str(p.relative_to(ROOT)) for p in achados) or 'nao encontrada'))
+        print("Se ja foram publicadas, continuam no historico do git e em copias do dataset.")
+
+    if confirmar and (erros or presos):
+        sys.exit(1)
 
 
 # ---------------------------------------------------------------- pre-anotacao
@@ -188,7 +297,7 @@ def importar(listar: bool, limpar: bool, pre_anotar: bool, conf: float, limiar: 
     registros, novas = [], []
     ok = dup = erros = 0
     for e in envios:
-        nome = f"pub_{e['id'].replace('-', '')[:12]}.jpg"
+        nome = _nome_local(e['id'])
         destino = pasta_fotos / nome
         try:
             dados = sb.baixar(e['arquivo'])
@@ -257,5 +366,13 @@ if __name__ == '__main__':
     p.add_argument('--conf', type=float, default=0.25, help='Confianca minima da pre-anotacao (padrao 0.25)')
     p.add_argument('--limiar', type=int, default=LIMIAR_DHASH,
                    help=f'Distancia maxima do dHash para considerar duplicata (padrao {LIMIAR_DHASH})')
+    p.add_argument('--remover', metavar='CODIGO',
+                   help='Remove um envio a pedido da pessoa (sem --confirmar, so mostra o que seria apagado)')
+    p.add_argument('--confirmar', action='store_true', help='Com --remover: apaga de verdade')
     a = p.parse_args()
+    if a.confirmar and not a.remover:
+        p.error('--confirmar so vale junto com --remover CODIGO')
+    if a.remover:
+        remover(a.remover, a.confirmar)
+        sys.exit(0)
     importar(a.listar, a.limpar, a.pre_anotar, a.conf, a.limiar)

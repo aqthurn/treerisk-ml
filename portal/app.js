@@ -19,8 +19,11 @@ const listaPrevias = $('#previas');
 const status = $('#status');
 const botao = $('#enviar-btn');
 
-/** @type {{id: string, blob: Blob|null, largura: number, altura: number, url: string, erro?: string}[]} */
+/** @type {{id: string, blob: Blob|null, largura: number, altura: number, url: string, erro?: string, subiu?: boolean}[]} */
 let fotos = [];
+let carregando = 0;     // fotos escolhidas que ainda estao sendo processadas
+let enviando = false;
+let recebidas = 0;      // fotos do lote atual ja registradas no servidor
 
 // ---------------------------------------------------------------- configuracao
 
@@ -125,6 +128,7 @@ function desenharPrevias() {
     rm.className = 'remover';
     rm.textContent = '×';
     rm.setAttribute('aria-label', 'Remover esta foto');
+    rm.disabled = enviando;
     rm.addEventListener('click', () => {
       if (f.url) URL.revokeObjectURL(f.url);
       fotos = fotos.filter((x) => x !== f);
@@ -138,11 +142,22 @@ function desenharPrevias() {
 inputFotos.addEventListener('change', async () => {
   const novos = [...inputFotos.files];
   inputFotos.value = '';
-  const vagas = MAX_FOTOS - fotos.length;
+  const vagas = Math.max(0, MAX_FOTOS - fotos.length - carregando);
   if (novos.length > vagas) erroCampo('fotos', `O limite é de ${MAX_FOTOS} fotos por envio. As excedentes ficaram de fora; envie-as num segundo envio.`);
   else erroCampo('fotos', '');
-  for (const arq of novos.slice(0, Math.max(0, vagas))) {
-    fotos.push(await processar(arq));
+  const aceitos = novos.slice(0, vagas);
+  if (!aceitos.length) return;
+  carregando += aceitos.length;
+  atualizarBotao();
+  for (const arq of aceitos) {
+    try {
+      fotos.push(await processar(arq));
+    } catch (e) {
+      console.error(e);
+      fotos.push({ id: '', blob: null, largura: 0, altura: 0, url: '', erro: 'Falha ao processar a foto.' });
+    }
+    carregando--;
+    atualizarBotao();
     desenharPrevias();
   }
 });
@@ -152,6 +167,14 @@ inputFotos.addEventListener('change', async () => {
 function mostrarStatus(texto, erro = false) {
   status.textContent = texto;
   status.classList.toggle('erro', erro);
+}
+
+// Enquanto ha foto carregando ou envio em curso, nao da para enviar: antes, quem
+// clicava cedo demais mandava so as fotos que ja tinham ficado prontas.
+function atualizarBotao() {
+  botao.disabled = !configurado || chaveInsegura || enviando || carregando > 0;
+  botao.textContent = carregando > 0 ? 'Carregando fotos…' : 'Enviar fotos';
+  inputFotos.disabled = enviando;
 }
 
 // Erro exibido logo abaixo do campo a que se refere ('fotos' ou 'termo').
@@ -172,17 +195,33 @@ window.addEventListener('beforeunload', (e) => {
   if (fotos.some((f) => f.blob)) { e.preventDefault(); e.returnValue = ''; }
 });
 
+// O servidor responde "duplicado" quando a tentativa anterior chegou mas a resposta
+// se perdeu. O id e aleatorio e so desta foto, entao duplicado = ja recebido.
+async function lerErro(resp) {
+  let corpo = {};
+  try { corpo = await resp.json(); } catch { /* resposta sem JSON */ }
+  // o Storage pode responder HTTP 400 com o codigo real em statusCode
+  const codigo = Number(corpo.statusCode) || resp.status;
+  return { codigo, duplicado: codigo === 409 || corpo.code === '23505' };
+}
+
 async function enviarFoto(f, meta) {
   const caminho = `pendentes/${f.id}.jpg`;
   // aceita a URL colada com o caminho da API (ex.: .../rest/v1/)
   const base = CFG.supabaseUrl.trim().replace(/\/+$/, '').replace(/\/(rest|storage)\/v1$/, '');
 
-  const up = await fetch(`${base}/storage/v1/object/${BUCKET}/${caminho}`, {
-    method: 'POST',
-    headers: cabecalhos({ 'Content-Type': 'image/jpeg', 'x-upsert': 'false' }),
-    body: f.blob,
-  });
-  if (!up.ok) throw new Error(`upload ${up.status}`);
+  if (!f.subiu) {   // num reenvio, a foto que ja subiu so precisa do registro
+    const up = await fetch(`${base}/storage/v1/object/${BUCKET}/${caminho}`, {
+      method: 'POST',
+      headers: cabecalhos({ 'Content-Type': 'image/jpeg', 'x-upsert': 'false' }),
+      body: f.blob,
+    });
+    if (!up.ok) {
+      const erro = await lerErro(up);
+      if (!erro.duplicado) throw Object.assign(new Error(`upload ${erro.codigo}`), { recusado: erro.codigo === 403 });
+    }
+    f.subiu = true;
+  }
 
   const reg = await fetch(`${base}/rest/v1/${TABELA}`, {
     method: 'POST',
@@ -194,12 +233,15 @@ async function enviarFoto(f, meta) {
       versao_termo: VERSAO_TERMO, consentimento: true,
     }),
   });
-  if (!reg.ok) throw new Error(`registro ${reg.status}`);
+  if (!reg.ok) {
+    const erro = await lerErro(reg);
+    if (!erro.duplicado) throw new Error(`registro ${erro.codigo}`);
+  }
 }
 
 form.addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  if (!configurado || chaveInsegura) return;
+  if (!configurado || chaveInsegura || enviando || carregando > 0) return;
 
   const validas = fotos.filter((f) => f.blob);
   const semFoto = !validas.length;
@@ -220,29 +262,41 @@ form.addEventListener('submit', async (ev) => {
   };
   form.dataset.lote = meta.lote;
 
-  botao.disabled = true;
-  let falhas = 0;
+  enviando = true;
+  atualizarBotao();
+  desenharPrevias();   // trava os botoes de remover durante o envio
+  let falhas = 0, recusadas = 0;
   for (let i = 0; i < validas.length; i++) {
     mostrarStatus(`Enviando foto ${i + 1} de ${validas.length}…`);
     try {
       await enviarFoto(validas[i], meta);
       URL.revokeObjectURL(validas[i].url);
       fotos = fotos.filter((x) => x !== validas[i]);   // enviada: sai da lista
+      recebidas++;
     } catch (e) {
       console.error(e);
       falhas++;
+      if (e.recusado) recusadas++;
     }
   }
+  enviando = false;
+  atualizarBotao();
   desenharPrevias();
-  botao.disabled = false;
+  const codigo = meta.lote.slice(0, 8).toUpperCase();
 
   if (falhas) {
     const quantas = falhas === 1 ? '1 foto não pôde ser enviada' : `${falhas} fotos não puderam ser enviadas`;
-    mostrarStatus(`${quantas}. Verifique a conexão e toque em “Enviar fotos” de novo; as que já foram enviadas não serão repetidas.`, true);
+    const conselho = recusadas
+      ? 'O portal não está aceitando novas fotos agora. Tente de novo mais tarde, sem fechar esta página.'
+      : 'Verifique a conexão e toque em “Enviar fotos” de novo; as que já foram enviadas não serão repetidas.';
+    // As que chegaram ja estao com a equipe: a pessoa precisa do codigo mesmo se desistir das outras.
+    const chegaram = !recebidas ? ''
+      : ` ${recebidas === 1 ? '1 foto já foi recebida' : `${recebidas} fotos já foram recebidas`}. Guarde o código do envio: ${codigo}.`;
+    mostrarStatus(`${quantas}. ${conselho}${chegaram}`, true);
     return;
   }
   mostrarStatus('');
-  $('#codigo').textContent = meta.lote.slice(0, 8).toUpperCase();
+  $('#codigo').textContent = codigo;
   form.hidden = true;
   const ok = $('#sucesso');
   ok.hidden = false;
@@ -252,6 +306,7 @@ form.addEventListener('submit', async (ev) => {
 $('#novo-envio').addEventListener('click', () => {
   fotos.forEach((f) => f.url && URL.revokeObjectURL(f.url));
   fotos = [];
+  recebidas = 0;
   form.reset();
   delete form.dataset.lote;
   desenharPrevias();

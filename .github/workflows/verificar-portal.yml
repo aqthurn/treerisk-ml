@@ -1,0 +1,24 @@
+# Confere todo dia se o portal e o Supabase estao respondendo.
+# Se falhar, o GitHub avisa por e-mail. Nao envia fotos nem altera dados.
+# Em repositorio publico, o GitHub desativa o agendamento apos 60 dias sem commits.
+name: Verificar portal
+
+on:
+  schedule:
+    - cron: '17 11 * * *'   # 8h17 em Sao Paulo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            portal
+            scripts
+      - run: python3 scripts/verificar_portal.py

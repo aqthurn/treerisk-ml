@@ -23,12 +23,32 @@ on conflict (id) do update
       file_size_limit    = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
+-- Freio contra spam: o plano gratuito tem 1 GB. Ao passar de um dos limites, o
+-- envio de novas fotos e recusado ate a hora virar ou a equipe liberar espaco
+-- (importar_envios.py --limpar). Vale para todos juntos, e nao por pessoa: o banco
+-- nao identifica quem envia. Para mudar, ajuste os numeros e rode o arquivo de novo.
+create or replace function public.envio_liberado()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select count(*) filter (where created_at > now() - interval '1 hour') < 300  -- fotos por hora
+     and coalesce(sum((metadata->>'size')::bigint), 0) < 800 * 1024 * 1024     -- 800 MB guardados
+  from storage.objects
+  where bucket_id = 'envios';
+$$;
+revoke all on function public.envio_liberado() from public;
+grant execute on function public.envio_liberado() to anon;
+
 drop policy if exists "publico envia fotos" on storage.objects;
 create policy "publico envia fotos"
   on storage.objects for insert to anon
   with check (
     bucket_id = 'envios'
     and name ~ '^pendentes/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$'
+    and (select public.envio_liberado())
   );
 -- Sem politicas de SELECT/UPDATE/DELETE para anon: upsert e leitura ficam bloqueados.
 
@@ -83,8 +103,8 @@ grant execute on function public.foto_enviada(text) to anon;
 -- Permissoes por coluna: o publico nao escolhe criado_em nem importado_em.
 alter table public.envios enable row level security;
 revoke all on public.envios from anon, authenticated;
--- o script de importacao (chave secreta) le e marca os envios como importados
-grant select, update on public.envios to service_role;
+-- o script de importacao (chave secreta) le, marca como importado e remove a pedido
+grant select, update, delete on public.envios to service_role;
 grant insert (id, lote, arquivo, sinais, zona, bairro, largura, altura,
               versao_termo, consentimento)
   on public.envios to anon;
