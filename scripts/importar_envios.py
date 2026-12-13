@@ -2,7 +2,9 @@
 Baixa as fotos enviadas pelo publico no portal (Supabase) para triagem.
 
 O que faz:
-  1. Lista os envios ainda nao importados (tabela public.envios)
+  1. Lista os envios APROVADOS na pagina de administracao (portal/admin.html) e
+     ainda nao importados. Com --todas, inclui os que ainda nao passaram pela triagem;
+     os descartados nunca sao baixados
   2. Baixa cada foto do bucket privado para dataset/entrada_publico/fotos/
   3. Separa em duplicatas/ as que ja existem no pool (mesmo dHash do formatar_imagens.py)
   4. Registra os metadados (sinais marcados, regiao, bairro, data) em
@@ -99,10 +101,17 @@ class Supabase:
         except urllib.error.URLError as e:
             raise RuntimeError(f'sem conexao com {self.url}: {e.reason}') from None
 
-    def pendentes(self) -> list[dict]:
+    def pendentes(self, triagem: tuple[str, ...]) -> list[dict]:
         q = urllib.parse.urlencode({'select': '*', 'importado_em': 'is.null',
+                                    'triagem': f"in.({','.join(triagem)})",
                                     'order': 'criado_em.asc', 'limit': '1000'})
-        return json.loads(self._req('GET', f'/rest/v1/{TABELA}?{q}'))
+        try:
+            return json.loads(self._req('GET', f'/rest/v1/{TABELA}?{q}'))
+        except RuntimeError as ex:
+            if '42703' in str(ex):   # coluna inexistente
+                raise RuntimeError('o banco esta desatualizado; rode supabase/setup.sql '
+                                   'de novo no SQL Editor do Supabase') from None
+            raise
 
     def do_codigo(self, codigo: str) -> list[dict]:
         # o codigo sao os 8 primeiros digitos do lote (uuid): busca pela faixa correspondente
@@ -138,6 +147,22 @@ def _registrar(linhas: list[dict]) -> Path:
             w.writeheader()
         w.writerows(linhas)
     return csv_path
+
+
+def _texto_seguro(s: str | None) -> str:
+    """Texto digitado pelo publico: tira caracteres de controle e impede que o Excel
+    execute como formula um valor iniciado por = + - @."""
+    s = ''.join(c for c in (s or '') if c.isprintable()).strip()
+    return f"'{s}" if s[:1] in ('=', '+', '-', '@') else s
+
+
+def _tirar_localizacao(arquivo: Path, img: Image.Image) -> bool:
+    """A pagina ja apaga o GPS no navegador, mas quem envia direto pela API pode burla-la."""
+    with Image.open(arquivo) as im:
+        tem = bool(im.getexif().get_ifd(0x8825)) or 'xmp' in im.info
+    if tem:   # regrava so os pixels, ja orientados
+        Image.frombytes(img.mode, img.size, img.tobytes()).save(arquivo, 'JPEG', quality=95)
+    return tem
 
 
 def _nome_local(id_: str) -> str:
@@ -268,21 +293,28 @@ def _pre_anotar(imagens: list[Path], conf: float) -> None:
 
 # ---------------------------------------------------------------- principal
 
-def importar(listar: bool, limpar: bool, pre_anotar: bool, conf: float, limiar: int) -> None:
+def importar(listar: bool, limpar: bool, pre_anotar: bool, conf: float, limiar: int,
+             todas: bool = False) -> None:
     sb = Supabase(*_credenciais())
     try:
-        envios = sb.pendentes()
+        envios = sb.pendentes(('pendente', 'aprovada'))
     except RuntimeError as ex:
         print(f"ERRO ao consultar os envios: {ex}")
         sys.exit(1)
-    print(f"Envios pendentes: {len(envios)}")
-    if not envios:
-        return
+    aprovados = [e for e in envios if e['triagem'] == 'aprovada']
+    print(f"Fotos a importar: {len(aprovados)} aprovada(s), "
+          f"{len(envios) - len(aprovados)} aguardando triagem")
 
     if listar:
         for e in envios:
-            print(f"  {e['criado_em'][:16]}  lote {e['lote'][:8].upper()}  "
-                  f"{','.join(e['sinais']) or '-':<35} {e.get('zona') or '-':<8} {e.get('bairro') or ''}")
+            print(f"  {e['criado_em'][:16]}  lote {e['lote'][:8].upper()}  {e['triagem']:<9} "
+                  f"{','.join(e['sinais']) or '-':<35} {e.get('zona') or '-':<8} {_texto_seguro(e.get('bairro'))}")
+        return
+
+    if not todas:
+        envios = aprovados
+    if not envios:
+        print("Nada para importar. Aprove as fotos em admin.html ou use --todas.")
         return
 
     pasta_fotos = DESTINO / 'fotos'
@@ -309,6 +341,7 @@ def importar(listar: bool, limpar: bool, pre_anotar: bool, conf: float, limiar: 
             if img is None:
                 raise RuntimeError('imagem ilegivel')
             h = _dhash(img)
+            _tirar_localizacao(tmp, img)
 
             igual = _duplicata(tmp, h, hashes, limiar)
             if igual is not None:
@@ -337,9 +370,10 @@ def importar(listar: bool, limpar: bool, pre_anotar: bool, conf: float, limiar: 
             'nome_local': str(destino.relative_to(DESTINO)).replace('\\', '/'),
             'id': e['id'], 'lote': e['lote'], 'codigo_envio': e['lote'][:8].upper(),
             'criado_em': e['criado_em'], 'sinais': ';'.join(e['sinais']),
-            'zona': e.get('zona') or '', 'bairro': e.get('bairro') or '',
+            'zona': e.get('zona') or '', 'bairro': _texto_seguro(e.get('bairro')),
             'largura': e.get('largura') or '', 'altura': e.get('altura') or '',
-            'versao_termo': e['versao_termo'], 'importado_em': quando, 'obs': obs,
+            'versao_termo': e['versao_termo'], 'importado_em': quando,
+            'obs': '; '.join(filter(None, [obs, _texto_seguro(e.get('obs_triagem'))])),
         })
         print(f"  {'DUP ' if obs else 'OK  '} {nome}  {';'.join(e['sinais']) or '-'}  {obs}")
 
@@ -361,6 +395,8 @@ def importar(listar: bool, limpar: bool, pre_anotar: bool, conf: float, limiar: 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description='Importa as fotos enviadas pelo publico no portal.')
     p.add_argument('--listar', action='store_true', help='So lista os envios pendentes, sem baixar')
+    p.add_argument('--todas', action='store_true',
+                   help='Importa tambem as fotos que ainda nao passaram pela triagem')
     p.add_argument('--limpar', action='store_true', help='Apaga do Supabase as fotos ja baixadas')
     p.add_argument('--pre-anotar', action='store_true', help='Gera sugestoes de caixas com o modelo atual')
     p.add_argument('--conf', type=float, default=0.25, help='Confianca minima da pre-anotacao (padrao 0.25)')
@@ -375,4 +411,4 @@ if __name__ == '__main__':
     if a.remover:
         remover(a.remover, a.confirmar)
         sys.exit(0)
-    importar(a.listar, a.limpar, a.pre_anotar, a.conf, a.limiar)
+    importar(a.listar, a.limpar, a.pre_anotar, a.conf, a.limiar, a.todas)

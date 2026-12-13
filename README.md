@@ -204,6 +204,7 @@ fotos de árvores. As fotos vão para um armazenamento **privado** no Supabase
 ```
 portal/                       ← o site (HTML/CSS/JS, sem build)
   config.js                   ← URL do Supabase + chave PUBLICÁVEL
+  admin.html                  ← triagem dos envios (pede login)
 supabase/setup.sql            ← bucket, tabela e regras de segurança
 scripts/importar_envios.py    ← baixa os envios para triagem
 .github/workflows/portal.yml  ← publica portal/ no GitHub Pages
@@ -233,11 +234,30 @@ apaga nada.
 
 Teste local: `python -m http.server 8000 -d portal` e abra <http://localhost:8000>.
 
+### Administração
+
+`https://aqthurn.github.io/treerisk-ml/admin.html` mostra as fotos recebidas para
+aprovar, descartar, corrigir os sinais, anotar observações e apagar. O endereço é
+público, mas o banco só responde a contas da tabela `admins`.
+
+Para liberar uma pessoa:
+
+1. Supabase → **Authentication → Users → Add user → Create new user**: e-mail, senha
+   forte e **Auto Confirm User** marcado.
+2. **SQL Editor**, trocando o e-mail:
+   ```sql
+   insert into public.admins (user_id)
+   select id from auth.users where email = 'pessoa@exemplo.com';
+   ```
+3. Uma vez só: em **Authentication → Sign In / Providers**, desligue *Allow new users
+   to sign up*. O portal não usa cadastro.
+
 ### Importar os envios
 
 ```powershell
 python scripts/importar_envios.py --listar                # o que está pendente
-python scripts/importar_envios.py --pre-anotar --limpar   # baixa, sugere caixas, libera espaço
+python scripts/importar_envios.py --pre-anotar --limpar   # baixa as aprovadas, sugere caixas, libera espaço
+python scripts/importar_envios.py --todas                 # inclui as que ainda não passaram pela triagem
 ```
 
 Saída em `dataset/entrada_publico/` (fora do git):

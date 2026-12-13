@@ -9,8 +9,10 @@
 --     subir uma foto em envios/pendentes/<uuid>.jpg e registrar a linha
 --     correspondente na tabela. Nao consegue ler, listar, sobrescrever
 --     nem apagar nada, nem o que ele mesmo enviou.
---   * Somente o script scripts/importar_envios.py, com a chave SECRETA
+--   * O script scripts/importar_envios.py, com a chave SECRETA
 --     (service_role / sb_secret_...), le e baixa os envios.
+--   * A pagina portal/admin.html le, tria e apaga envios, mas so com o login
+--     de uma conta que esteja na tabela public.admins (secao 3).
 -- =============================================================================
 
 -- ---------------------------------------------------------------------------
@@ -113,3 +115,92 @@ drop policy if exists "publico registra envio" on public.envios;
 create policy "publico registra envio"
   on public.envios for insert to anon
   with check (public.foto_enviada(arquivo));
+
+-- ---------------------------------------------------------------------------
+-- 3. Administracao (pagina portal/admin.html)
+--
+-- Ter login no projeto NAO da acesso: a conta precisa estar em public.admins.
+-- Para liberar alguem: Authentication -> Users -> Add user, e depois rode
+--   insert into public.admins (user_id)
+--   select id from auth.users where email = 'pessoa@exemplo.com';
+-- Para retirar:
+--   delete from public.admins
+--   where user_id = (select id from auth.users where email = 'pessoa@exemplo.com');
+-- ---------------------------------------------------------------------------
+alter table public.envios
+  add column if not exists triagem     text not null default 'pendente',
+  add column if not exists obs_triagem text;
+alter table public.envios drop constraint if exists triagem_valida;
+alter table public.envios add  constraint triagem_valida
+  check (triagem in ('pendente', 'aprovada', 'descartada'));
+alter table public.envios drop constraint if exists obs_curta;
+alter table public.envios add  constraint obs_curta
+  check (obs_triagem is null or char_length(obs_triagem) <= 300);
+
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+-- Ninguem le nem altera esta lista pela API; so pelo SQL Editor.
+alter table public.admins enable row level security;
+revoke all on public.admins from anon, authenticated;
+
+create or replace function public.eh_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.admins where user_id = auth.uid());
+$$;
+revoke all on function public.eh_admin() from public, anon, authenticated;
+grant execute on function public.eh_admin() to authenticated;
+
+-- Espaco ocupado pelas fotos, em bytes (nulo para quem nao e administrador).
+create or replace function public.espaco_usado()
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when public.eh_admin() then (
+    select coalesce(sum((metadata->>'size')::bigint), 0)::bigint
+    from storage.objects where bucket_id = 'envios'
+  ) end;
+$$;
+revoke all on function public.espaco_usado() from public, anon, authenticated;
+grant execute on function public.espaco_usado() to authenticated;
+
+-- O administrador so altera os campos da triagem; o resto do envio fica como chegou.
+grant select, delete on public.envios to authenticated;
+grant update (triagem, obs_triagem, sinais) on public.envios to authenticated;
+
+drop policy if exists "admin ve envios" on public.envios;
+create policy "admin ve envios" on public.envios
+  for select to authenticated using ((select public.eh_admin()));
+drop policy if exists "admin tria envios" on public.envios;
+create policy "admin tria envios" on public.envios
+  for update to authenticated using ((select public.eh_admin())) with check ((select public.eh_admin()));
+drop policy if exists "admin apaga envios" on public.envios;
+create policy "admin apaga envios" on public.envios
+  for delete to authenticated using ((select public.eh_admin()));
+
+drop policy if exists "admin ve fotos" on storage.objects;
+create policy "admin ve fotos" on storage.objects
+  for select to authenticated using (bucket_id = 'envios' and (select public.eh_admin()));
+drop policy if exists "admin apaga fotos" on storage.objects;
+create policy "admin apaga fotos" on storage.objects
+  for delete to authenticated using (bucket_id = 'envios' and (select public.eh_admin()));
+
+-- ---------------------------------------------------------------------------
+-- Conferencia: o resultado deve mostrar true em todas as colunas
+-- ---------------------------------------------------------------------------
+notify pgrst, 'reload schema';
+select
+  (select with_check like '%envio_liberado%' from pg_policies
+   where schemaname = 'storage' and policyname = 'publico envia fotos')   as limite_ativo,
+  (select count(*) = 5 from pg_policies
+   where policyname in ('admin ve envios', 'admin tria envios', 'admin apaga envios',
+                        'admin ve fotos', 'admin apaga fotos'))           as admin_ativo,
+  not has_table_privilege('anon', 'public.envios', 'select')              as publico_nao_le;

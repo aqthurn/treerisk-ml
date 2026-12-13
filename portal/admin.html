@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://*.supabase.co; connect-src https://*.supabase.co; form-action 'none'; base-uri 'none'">
+  <title>Administração CLaP-R</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%231f4a35%22/%3E%3Crect x=%228%22 y=%228%22 width=%2216%22 height=%2216%22 fill=%22none%22 stroke=%22%23f2a900%22 stroke-width=%223%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="admin.css">
+  <script src="config.js" defer></script>
+  <script src="admin.js" defer></script>
+</head>
+<body class="admin">
+
+<header class="topo">
+  <strong><span translate="no">CLaP-R</span> · Administração</strong>
+  <div class="topo-acoes">
+    <a href="./">Ver o portal</a>
+    <button id="sair" class="link" type="button" hidden>Sair</button>
+  </div>
+</header>
+
+<main>
+  <section id="tela-login" class="login" aria-labelledby="t-login" hidden>
+    <h1 id="t-login">Entrar</h1>
+    <form id="form-login" method="post">
+      <div class="campo">
+        <label class="rotulo" for="email">E-mail</label>
+        <input id="email" name="email" type="email" autocomplete="username" required>
+      </div>
+      <div class="campo">
+        <label class="rotulo" for="senha">Senha</label>
+        <input id="senha" name="senha" type="password" autocomplete="current-password" required>
+      </div>
+      <button id="entrar" class="botao" type="submit">Entrar</button>
+      <p id="status-login" class="status" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section id="tela-painel" class="painel" aria-labelledby="t-painel" hidden>
+    <div class="cabeca">
+      <h1 id="t-painel">Fotos recebidas</h1>
+      <p id="espaco"></p>
+    </div>
+
+    <div class="barra">
+      <div id="filtros" class="filtros" role="group" aria-label="Situação das fotos"></div>
+      <div class="barra-campos">
+        <label class="sr" for="f-sinal">Filtrar por sinal</label>
+        <select id="f-sinal">
+          <option value="">Todos os sinais</option>
+          <option value="cavidade">Cavidade</option>
+          <option value="levantamento_pavimento">Levantamento de pavimento</option>
+          <option value="poda">Poda</option>
+          <option value="raiz_exposta">Raiz exposta</option>
+          <option value="nao_sei">Não sei</option>
+        </select>
+        <label class="sr" for="f-codigo">Buscar por código do envio</label>
+        <input id="f-codigo" type="search" maxlength="8" placeholder="Código do envio" autocomplete="off" spellcheck="false">
+        <button id="atualizar" class="botao botao-claro" type="button">Atualizar</button>
+      </div>
+    </div>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <button id="esvaziar" class="link perigo" type="button" hidden></button>
+    <ul id="grade" class="grade"></ul>
+    <p id="vazio" class="vazio" hidden></p>
+    <p class="mais"><button id="mais" class="botao botao-claro" type="button" hidden>Mostrar mais</button></p>
+  </section>
+</main>
+
+<dialog id="detalhe" aria-labelledby="d-titulo">
+  <div class="d-foto">
+    <img id="d-img" alt="">
+    <p id="d-sem-foto" hidden>A foto não está mais no servidor.</p>
+  </div>
+  <div class="d-dados">
+    <div class="d-topo">
+      <h2 id="d-titulo"></h2>
+      <button id="d-fechar" class="link" type="button">Fechar</button>
+    </div>
+    <dl id="d-info"></dl>
+    <form id="d-form">
+      <fieldset class="campo">
+        <legend class="rotulo">Sinais</legend>
+        <label class="opcao"><input type="checkbox" name="d-sinais" value="cavidade"> Cavidade</label>
+        <label class="opcao"><input type="checkbox" name="d-sinais" value="levantamento_pavimento"> Levantamento de pavimento</label>
+        <label class="opcao"><input type="checkbox" name="d-sinais" value="poda"> Poda</label>
+        <label class="opcao"><input type="checkbox" name="d-sinais" value="raiz_exposta"> Raiz exposta</label>
+        <label class="opcao"><input type="checkbox" name="d-sinais" value="nao_sei"> Não sei</label>
+      </fieldset>
+      <div class="campo">
+        <label class="rotulo" for="d-obs">Observação <span class="nota">(só a equipe vê)</span></label>
+        <textarea id="d-obs" rows="2" maxlength="300"></textarea>
+      </div>
+      <p id="d-importada" class="nota" hidden>Esta foto já foi importada. Mudanças feitas aqui não chegam às cópias no computador.</p>
+      <div class="d-acoes">
+        <button class="botao" type="button" data-triagem="aprovada">Aprovar</button>
+        <button class="botao botao-claro" type="button" data-triagem="descartada">Descartar</button>
+        <button class="link" type="button" data-triagem="pendente">Voltar para pendente</button>
+        <button id="d-salvar" class="link" type="submit">Só salvar</button>
+      </div>
+    </form>
+    <p id="d-status" class="status" role="status" aria-live="polite"></p>
+    <div class="d-rodape">
+      <button id="d-anterior" class="link" type="button">Anterior</button>
+      <button id="d-proxima" class="link" type="button">Próxima</button>
+      <button id="d-apagar" class="link perigo" type="button">Apagar foto</button>
+      <button id="d-apagar-lote" class="link perigo" type="button"></button>
+    </div>
+  </div>
+</dialog>
+
+</body>
+</html>
