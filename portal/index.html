@@ -146,6 +146,12 @@
           </label>
           <p id="erro-termo" class="erro-campo" hidden></p>
 
+          <label class="opcao termo">
+            <input id="autoriza-metadados" type="checkbox" required aria-describedby="erro-metadados">
+            <span>Autorizo enviar e publicar as fotos com os metadados originais, inclusive a localização GPS de onde foram tiradas, a data e o modelo do aparelho.</span>
+          </label>
+          <p id="erro-metadados" class="erro-campo" hidden></p>
+
           <button id="enviar-btn" class="botao" type="submit">Enviar fotos</button>
           <p id="status" class="status" role="status" aria-live="polite"></p>
         </form>
@@ -161,7 +167,7 @@
       <aside class="lateral" aria-label="Como funciona">
         <h3>O que acontece depois</h3>
         <ol>
-          <li>O seu aparelho reduz as fotos e apaga a localização GPS antes de enviar.</li>
+          <li>O seu aparelho reduz as fotos antes de enviar, mantendo a localização GPS e os demais metadados.</li>
           <li>A equipe faz a triagem e descarta fotos sem sinal visível.</li>
           <li>As aprovadas são anotadas com caixas, como as desta página, e entram na próxima versão do dataset.</li>
         </ol>
@@ -172,8 +178,9 @@
   <section aria-labelledby="t-priv">
     <h2 id="t-priv">Privacidade</h2>
     <div class="priv">
-      <p><strong>O que guardamos.</strong> As fotos, sem metadados, os sinais marcados, a região e o bairro, se informados, e a data. Não pedimos nome, e-mail nem telefone.</p>
-      <p><strong>Quem vê.</strong> As fotos ficam num armazenamento privado da equipe até a triagem. As aprovadas são publicadas no dataset, sem o bairro nem a região.</p>
+      <p><strong>O que guardamos.</strong> As fotos com os metadados originais, inclusive a localização GPS, os sinais marcados, a região e o bairro, se informados, e a data. Não pedimos nome, e-mail nem telefone.</p>
+      <p><strong>Quem vê.</strong> As fotos ficam num armazenamento privado da equipe até a triagem. As aprovadas são publicadas no dataset com a localização GPS e os demais metadados, mas sem o bairro nem a região informados aqui.</p>
+      <p><strong>Localização.</strong> A localização da foto mostra onde ela foi tirada. Não envie fotos tiradas em casa ou em outro lugar que você não queira divulgar, ou desligue a localização da câmera antes de fotografar.</p>
       <p id="remocao"><strong>Remoção.</strong> Para pedir a remoção, informe o código do envio.</p>
     </div>
   </section>

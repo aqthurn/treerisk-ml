@@ -1,6 +1,7 @@
 // CLaP-R — portal de envio de fotos.
-// Fluxo: le as fotos -> redimensiona e recodifica em JPEG no navegador (o que
-// apaga EXIF/GPS) -> envia cada uma ao bucket privado -> registra os metadados.
+// Fluxo: le as fotos -> redimensiona e recodifica em JPEG no navegador, copiando
+// para o JPEG novo o EXIF e o XMP do original (GPS incluido, com autorizacao de
+// quem envia) -> envia cada uma ao bucket privado -> registra os metadados.
 'use strict';
 
 const CFG = window.PORTAL_CONFIG || {};
@@ -8,7 +9,7 @@ const LADO_MAX = 2048;       // px do maior lado depois da reducao
 const QUALIDADE = 0.88;      // JPEG
 const MAX_FOTOS = 10;
 const LADO_MIN_AVISO = 640;  // abaixo disso a foto ajuda pouco no treino
-const VERSAO_TERMO = 'v1-2026-12';
+const VERSAO_TERMO = 'v2-2026-12';   // v2: inclui a autorizacao dos metadados/GPS
 const BUCKET = 'envios';
 const TABELA = 'envios';
 
@@ -80,6 +81,65 @@ async function decodificar(arquivo) {
   }
 }
 
+// O canvas descarta o EXIF. Para manter a localizacao e os demais metadados, os
+// blocos EXIF e XMP (segmentos APP1) do JPEG original sao copiados para o novo.
+const ASSINATURAS = ['Exif\0\0', 'http://ns.adobe.com/xap/1.0/\0', 'http://ns.adobe.com/xmp/extension/\0'];
+const latin1 = new TextDecoder('latin1');   // um byte = um caractere: os indices batem
+
+function blocosDeMetadados(bytes) {
+  if (bytes[0] !== 0xFF || bytes[1] !== 0xD8) return [];   // nao e JPEG (PNG, HEIC...)
+  const blocos = [];
+  let i = 2;
+  while (i + 4 <= bytes.length && bytes[i] === 0xFF) {
+    const tipo = bytes[i + 1];
+    if (tipo === 0xFF) { i++; continue; }                    // byte de preenchimento
+    if (tipo === 0xDA || tipo === 0xD9) break;               // comecam os pixels
+    if (tipo === 0x01 || (tipo >= 0xD0 && tipo <= 0xD7)) { i += 2; continue; }
+    const tam = (bytes[i + 2] << 8) | bytes[i + 3];
+    if (tam < 2 || i + 2 + tam > bytes.length) break;
+    if (tipo === 0xE1) {
+      const seg = bytes.slice(i, i + 2 + tam);
+      const cab = latin1.decode(seg.subarray(4, 4 + 40));
+      if (ASSINATURAS.some((a) => cab.startsWith(a))) blocos.push(seg);
+    }
+    i += 2 + tam;
+  }
+  blocos.forEach(semOrientacao);
+  return blocos;
+}
+
+// Os pixels ja saem do canvas na posicao certa: a orientacao copiada vira 1
+// ("normal"), senao quem abrir a foto a giraria de novo.
+function semOrientacao(seg) {
+  if (latin1.decode(seg.subarray(4, 10)) !== 'Exif\0\0') {
+    const xmp = latin1.decode(seg);
+    for (const m of xmp.matchAll(/tiff:Orientation(?:="|>)[2-8]/g)) seg[m.index + m[0].length - 1] = 0x31;
+    return;
+  }
+  const v = new DataView(seg.buffer, seg.byteOffset, seg.byteLength);
+  const t = 10;                                              // inicio do TIFF
+  if (seg.length < t + 8) return;
+  const ordem = v.getUint16(t);
+  if (ordem !== 0x4949 && ordem !== 0x4D4D) return;
+  const le = ordem === 0x4949;
+  const ifd = t + v.getUint32(t + 4, le);
+  if (ifd + 2 > seg.length) return;
+  const n = v.getUint16(ifd, le);
+  for (let k = 0; k < n; k++) {
+    const e = ifd + 2 + 12 * k;
+    if (e + 12 > seg.length) return;
+    if (v.getUint16(e, le) === 0x0112) { v.setUint16(e + 8, 1, le); return; }
+  }
+}
+
+async function comMetadados(blob, blocos) {
+  if (!blocos.length) return blob;
+  const novo = new Uint8Array(await blob.arrayBuffer());
+  let i = 2;                                                 // depois do SOI...
+  if (novo[2] === 0xFF && novo[3] === 0xE0) i = 4 + ((novo[4] << 8) | novo[5]);   // ...e do JFIF
+  return new Blob([novo.subarray(0, i), ...blocos, novo.subarray(i)], { type: 'image/jpeg' });
+}
+
 async function processar(arquivo) {
   const id = crypto.randomUUID();
   let fonte;
@@ -99,9 +159,14 @@ async function processar(arquivo) {
   canvas.getContext('2d').drawImage(fonte, 0, 0, w, h);
   if (fonte.close) fonte.close();
 
-  // Recodificar pelo canvas descarta todo o EXIF (inclusive GPS).
-  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', QUALIDADE));
-  if (!blob) return { id, blob: null, largura: 0, altura: 0, url: '', erro: 'Falha ao processar a foto.' };
+  const reduzida = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', QUALIDADE));
+  if (!reduzida) return { id, blob: null, largura: 0, altura: 0, url: '', erro: 'Falha ao processar a foto.' };
+  let blob = reduzida;
+  try {
+    blob = await comMetadados(reduzida, blocosDeMetadados(new Uint8Array(await arquivo.arrayBuffer())));
+  } catch (e) {
+    console.error('metadados nao copiados', e);   // a foto segue, so sem os metadados
+  }
   return { id, blob, largura: w, altura: h, url: URL.createObjectURL(blob) };
 }
 
@@ -177,18 +242,22 @@ function atualizarBotao() {
   inputFotos.disabled = enviando;
 }
 
-// Erro exibido logo abaixo do campo a que se refere ('fotos' ou 'termo').
+const CONTROLES = { fotos: inputFotos, termo: $('#consentimento'), metadados: $('#autoriza-metadados') };
+
+// Erro exibido logo abaixo do campo a que se refere ('fotos', 'termo' ou 'metadados').
 function erroCampo(campo, texto) {
   const el = $(`#erro-${campo}`);
   el.textContent = texto;
   el.hidden = !texto;
-  const controle = campo === 'fotos' ? inputFotos : $('#consentimento');
+  const controle = CONTROLES[campo];
   if (texto) controle.setAttribute('aria-invalid', 'true');
   else controle.removeAttribute('aria-invalid');
   if (campo === 'fotos') $('.soltar').classList.toggle('invalido', Boolean(texto));
 }
 
-$('#consentimento').addEventListener('change', (e) => { if (e.target.checked) erroCampo('termo', ''); });
+for (const campo of ['termo', 'metadados']) {
+  CONTROLES[campo].addEventListener('change', (e) => { if (e.target.checked) erroCampo(campo, ''); });
+}
 
 // Avisa antes de sair da pagina com fotos escolhidas e ainda nao enviadas.
 window.addEventListener('beforeunload', (e) => {
@@ -230,7 +299,7 @@ async function enviarFoto(f, meta) {
       id: f.id, lote: meta.lote, arquivo: caminho,
       sinais: meta.sinais, zona: meta.zona, bairro: meta.bairro,
       largura: f.largura, altura: f.altura,
-      versao_termo: VERSAO_TERMO, consentimento: true,
+      versao_termo: VERSAO_TERMO, consentimento: true,   // v2: termo e metadados aceitos
     }),
   });
   if (!reg.ok) {
@@ -245,12 +314,14 @@ form.addEventListener('submit', async (ev) => {
 
   const validas = fotos.filter((f) => f.blob);
   const semFoto = !validas.length;
-  const semTermo = !$('#consentimento').checked;
+  const semTermo = !CONTROLES.termo.checked;
+  const semMetadados = !CONTROLES.metadados.checked;
   erroCampo('fotos', semFoto ? 'Escolha pelo menos uma foto em JPG, PNG ou outro formato de imagem comum.' : '');
   erroCampo('termo', semTermo ? 'Marque esta caixa para autorizar o uso das fotos.' : '');
-  if (semFoto || semTermo) {
+  erroCampo('metadados', semMetadados ? 'Marque esta caixa para autorizar o envio com a localização e os metadados.' : '');
+  if (semFoto || semTermo || semMetadados) {
     mostrarStatus('');
-    (semFoto ? inputFotos : $('#consentimento')).focus();   // foca o primeiro erro
+    CONTROLES[semFoto ? 'fotos' : semTermo ? 'termo' : 'metadados'].focus();   // foca o primeiro erro
     return;
   }
 

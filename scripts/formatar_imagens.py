@@ -8,13 +8,14 @@ O que faz:
   4. Descarta duplicatas por hash perceptual (dHash), que pega a mesma foto
      mesmo recomprimida, redimensionada ou convertida (ex: HEIC -> JPG)
   5. Renomeia a label YOLO (.txt) junto com a imagem, se existir
-  6. Apaga a localizacao GPS, porque o dataset e publico. Se nao conseguir, a foto
-     e recusada. A pasta de entrada nao e alterada: sem --mover, o original continua
-     la COM o GPS, entao nao a versione
-  7. Registra tudo em mapeamento.csv
+  6. Registra tudo em mapeamento.csv
 
-Imagens que ja tem label NAO sao reorientadas nem recodificadas: so o GPS e apagado
-(pixels, orientacao e data do EXIF intactos), para as caixas continuarem alinhadas.
+Os metadados sao mantidos, inclusive a localizacao GPS: quem envia pelo portal
+autoriza que eles sejam publicados junto com a foto. Na recodificacao, o EXIF, o
+XMP e o perfil de cor vao para o JPG novo (so a orientacao sai, ja aplicada aos pixels).
+
+Imagens que ja tem label NAO sao reorientadas nem recodificadas: o JPG e copiado
+byte a byte (pixels e EXIF intactos), para as caixas continuarem alinhadas.
 
 Uso:
   python scripts/formatar_imagens.py <pasta_de_entrada>
@@ -28,7 +29,7 @@ Uso:
 HEIC: requer 'pip install pillow-heif'. Se nao instalado, arquivos .heic sao pulados com aviso.
 """
 
-import sys, csv, io, re, shutil, struct, argparse
+import sys, csv, re, shutil, argparse
 from pathlib import Path
 from PIL import Image, ImageOps
 
@@ -69,58 +70,6 @@ def _distancia(a: int, b: int) -> int:
     return bin(a ^ b).count('1')
 
 
-# ---------------------------------------------------------------- localizacao GPS
-
-_TAM_TIPO = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8}
-_XMP_GPS  = re.compile(rb'(exif:GPS\w+(?:="|>))([^"<]*)')
-
-
-def _sem_gps(dados: bytes) -> bytes:
-    """Apaga o GPS de um JPEG sem recodificar: so os bytes da localizacao mudam."""
-    d, i = bytearray(dados), 0
-    while (i := d.find(b'Exif\0\0', i)) >= 0:   # ha mais de um se o JPEG traz imagens embutidas
-        i += 6
-        ordem = {b'II': '<', b'MM': '>'}.get(bytes(d[i:i + 2]))
-        if ordem is None:
-            continue
-
-        def ler(fmt: str, pos: int) -> tuple:
-            return struct.unpack_from(ordem + fmt, d, pos)
-
-        ifd = i + ler('I', i + 4)[0]
-        n = ler('H', ifd)[0]
-        for k in range(n):
-            entrada = ifd + 2 + 12 * k
-            if ler('H', entrada)[0] != 0x8825:   # ponteiro para o bloco de GPS
-                continue
-            gps = i + ler('I', entrada + 8)[0]
-            m = ler('H', gps)[0]
-            for j in range(m):                   # zera os valores guardados fora do bloco
-                _, tipo, qtd = ler('HHI', gps + 2 + 12 * j)
-                tam = _TAM_TIPO[tipo] * qtd
-                if tam > 4:
-                    pos = i + ler('I', gps + 2 + 12 * j + 8)[0]
-                    if pos + tam > len(d):
-                        raise ValueError('bloco de GPS corrompido')
-                    d[pos:pos + tam] = bytes(tam)
-            fim_gps = gps + 2 + 12 * m + 4
-            if fim_gps > len(d):
-                raise ValueError('bloco de GPS corrompido')
-            d[gps:fim_gps] = bytes(fim_gps - gps)
-            fim = ifd + 2 + 12 * n + 4           # tira o ponteiro e puxa as entradas seguintes
-            d[entrada:fim] = d[entrada + 12:fim] + bytes(12)
-            struct.pack_into(ordem + 'H', d, ifd, n - 1)
-            break
-    return _XMP_GPS.sub(lambda x: x[1] + b' ' * len(x[2]), bytes(d))
-
-
-def _tem_gps(dados: bytes) -> bool:
-    with Image.open(io.BytesIO(dados)) as img:
-        if img.getexif().get_ifd(0x8825):
-            return True
-    return any(x[2].strip() for x in _XMP_GPS.finditer(dados))
-
-
 def _listar_imagens(pasta: Path) -> list[Path]:
     return sorted(p for p in pasta.iterdir() if p.is_file() and p.suffix.lower() in EXTENSOES)
 
@@ -131,6 +80,13 @@ def _proximo_numero(pool_dir: Path, labels_dir: Path) -> int:
     nomes = [f.stem for f in pool_dir.iterdir()] + [f.stem for f in labels_dir.iterdir()]
     numeros = [int(s[4:]) for s in nomes if re.fullmatch(r'img_\d{4}', s)]
     return max(numeros, default=0) + 1
+
+
+def _metadados(img: Image.Image) -> dict:
+    """EXIF, XMP e perfil de cor da imagem, para gravar no JPG novo."""
+    info = img.info
+    return {k: info[c] for k, c in (('exif', 'exif'), ('xmp', 'xmp'), ('icc_profile', 'icc_profile'))
+            if info.get(c)}
 
 
 def _abrir_e_orientar(src: Path) -> Image.Image | None:
@@ -223,7 +179,7 @@ def formatar(pasta_entrada: Path, inicio: int | None = None, mover: bool = False
     contador = inicio if inicio is not None else _proximo_numero(POOL_DIR, POOL_LABELS)
     mapeamento = _carregar_mapeamento_existente()
 
-    adicionadas = duplicatas = erros = com_gps = 0
+    adicionadas = duplicatas = erros = 0
     revisar = []
 
     for src in candidatos:
@@ -265,40 +221,26 @@ def formatar(pasta_entrada: Path, inicio: int | None = None, mover: bool = False
             break
 
         obs = ''
-        if tem_label:
-            # nao reorienta: as caixas foram anotadas sobre o arquivo como ele esta
-            if src.suffix.lower() in {'.jpg', '.jpeg'}:
-                dados = src.read_bytes()
-            else:
-                buf = io.BytesIO()
-                with Image.open(src) as bruto:
-                    bruto.convert('RGB').save(buf, 'JPEG', quality=QUALIDADE_JPG,
-                                              exif=bruto.info.get('exif', b''))
-                dados = buf.getvalue()
-        else:
-            buf = io.BytesIO()
-            img.save(buf, 'JPEG', quality=QUALIDADE_JPG, optimize=True)
-            dados = buf.getvalue()
-
-        # o dataset e publico: nenhuma foto entra no pool com a localizacao
         try:
-            with Image.open(src) as original:    # sem label, a recodificacao ja descarta o EXIF
-                tinha_gps = bool(original.getexif().get_ifd(0x8825))
-            if _tem_gps(dados):
-                dados = _sem_gps(dados)
-                if _tem_gps(dados):
-                    raise ValueError('o GPS continuou no arquivo')
-            with Image.open(io.BytesIO(dados)) as conferir:
+            if tem_label:
+                # nao reorienta: as caixas foram anotadas sobre o arquivo como ele esta
+                if src.suffix.lower() in {'.jpg', '.jpeg'}:
+                    shutil.copy2(src, destino)
+                else:
+                    with Image.open(src) as bruto:
+                        bruto.convert('RGB').save(destino, 'JPEG', quality=QUALIDADE_JPG,
+                                                  **_metadados(bruto))
+            else:
+                # exif_transpose ja tirou a orientacao do EXIF, agora aplicada aos pixels
+                img.save(destino, 'JPEG', quality=QUALIDADE_JPG, optimize=True, **_metadados(img))
+            with Image.open(destino) as conferir:
                 conferir.verify()
         except Exception as e:
-            print(f"  ERRO {src.name}: nao entrou no pool, falha ao apagar o GPS ou ao conferir ({e})")
+            print(f"  ERRO {src.name}: nao entrou no pool ({e})")
+            destino.unlink(missing_ok=True)
             erros += 1
             continue
-        com_gps += tinha_gps
-
-        destino.write_bytes(dados)
         if tem_label:
-            shutil.copystat(src, destino)
             shutil.copy2(label_src, label_dst)
             obs = 'label renomeada'
 
@@ -325,7 +267,6 @@ def formatar(pasta_entrada: Path, inicio: int | None = None, mover: bool = False
     print(f"\n{'='*50}")
     print(f"Adicionadas : {adicionadas}")
     print(f"Duplicatas  : {duplicatas}")
-    print(f"GPS apagado : {com_gps}")
     print(f"Erros       : {erros}")
     print(f"Proximo num : img_{contador:04d}.jpg")
     if revisar:

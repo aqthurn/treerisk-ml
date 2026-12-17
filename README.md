@@ -213,9 +213,15 @@ scripts/verificar_portal.py   ← confere se o site e o banco respondem
 ```
 
 O navegador reduz cada foto (maior lado 2048 px) e a recodifica em JPEG antes de
-enviar. Isso **apaga o EXIF, incluindo o GPS**, e já entrega JPG mesmo quando a
-foto veio de iPhone. O público só consegue **enviar**: não lê, não lista e não
-apaga nada.
+enviar, já entregando JPG mesmo quando a foto veio de iPhone. Os blocos **EXIF e
+XMP do original, incluindo o GPS**, são copiados para o JPEG novo (só a orientação
+vira 1, porque os pixels já saem girados). Quem envia precisa marcar duas caixas
+obrigatórias: o termo de uso e a autorização para enviar e publicar os metadados
+(registradas juntas como `versao_termo = v2-2026-12`). O `importar_envios.py` e o
+`formatar_imagens.py` também mantêm os metadados, então **as fotos entram no dataset
+público com a localização**. Fotos que não são JPEG (PNG, HEIC aberto no Safari do
+Mac) seguem sem metadados. O público só consegue **enviar**: não lê, não lista e
+não apaga nada.
 
 ### Configuração (uma vez)
 

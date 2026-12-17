@@ -5,7 +5,8 @@ O que faz:
   1. Lista os envios APROVADOS na pagina de administracao (portal/admin.html) e
      ainda nao importados. Com --todas, inclui os que ainda nao passaram pela triagem;
      os descartados nunca sao baixados
-  2. Baixa cada foto do bucket privado para dataset/entrada_publico/fotos/
+  2. Baixa cada foto do bucket privado para dataset/entrada_publico/fotos/, como
+     chegou: com o GPS e os demais metadados, que quem envia autoriza publicar
   3. Separa em duplicatas/ as que ja existem no pool (mesmo dHash do formatar_imagens.py)
   4. Registra os metadados (sinais marcados, regiao, bairro, data) em
      dataset/entrada_publico/envios_publico.csv
@@ -154,15 +155,6 @@ def _texto_seguro(s: str | None) -> str:
     execute como formula um valor iniciado por = + - @."""
     s = ''.join(c for c in (s or '') if c.isprintable()).strip()
     return f"'{s}" if s[:1] in ('=', '+', '-', '@') else s
-
-
-def _tirar_localizacao(arquivo: Path, img: Image.Image) -> bool:
-    """A pagina ja apaga o GPS no navegador, mas quem envia direto pela API pode burla-la."""
-    with Image.open(arquivo) as im:
-        tem = bool(im.getexif().get_ifd(0x8825)) or 'xmp' in im.info
-    if tem:   # regrava so os pixels, ja orientados
-        Image.frombytes(img.mode, img.size, img.tobytes()).save(arquivo, 'JPEG', quality=95)
-    return tem
 
 
 def _nome_local(id_: str) -> str:
@@ -341,7 +333,6 @@ def importar(listar: bool, limpar: bool, pre_anotar: bool, conf: float, limiar: 
             if img is None:
                 raise RuntimeError('imagem ilegivel')
             h = _dhash(img)
-            _tirar_localizacao(tmp, img)
 
             igual = _duplicata(tmp, h, hashes, limiar)
             if igual is not None:
