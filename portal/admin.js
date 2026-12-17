@@ -95,6 +95,7 @@ function mostrarLogin(texto = '', erro = false) {
   sessionStorage.removeItem(SESSAO);
   envios = [];
   links.clear();
+  metas.clear();
   atual = null;
   if (detalhe.open) detalhe.close();
   $('#d-img').removeAttribute('src');
@@ -208,7 +209,149 @@ async function apagar(e) {
   if (!r?.length) throw new Error(`registro ${e.id} nao foi apagado`);
   envios = envios.filter((x) => x.id !== e.id);
   links.delete(e.arquivo);
+  metas.delete(e.arquivo);
 }
+
+// ---------------------------------------------------------------- metadados da foto (EXIF)
+// Aparelho, data, GPS etc. ficam no EXIF da propria foto (quem envia autoriza no portal).
+// Basta o comeco do arquivo: o EXIF vem antes dos pixels.
+
+const LEITURA_EXIF = 256 * 1024;
+const metas = new Map();   // arquivo -> Promise<metadados | null (sem EXIF) | undefined (sem foto)>
+let lendo = 0;
+const fila = [];
+
+async function naVez(fn) {   // no maximo 4 leituras ao mesmo tempo
+  if (lendo < 4) lendo++; else await new Promise((ok) => fila.push(ok));
+  try { return await fn(); } finally { const prox = fila.shift(); if (prox) prox(); else lendo--; }
+}
+
+function metadados(e) {
+  if (metas.has(e.arquivo)) return metas.get(e.arquivo);
+  const url = links.get(e.arquivo)?.url;
+  if (!url) return Promise.resolve(undefined);
+  const p = naVez(async () => {
+    let r;
+    try { r = await fetch(url, { headers: { Range: `bytes=0-${LEITURA_EXIF - 1}` } }); }
+    catch { r = await fetch(url); }   // se o pedido parcial for barrado, baixa a foto inteira
+    if (!r.ok) throw new Error(`foto ${r.status}`);
+    return window.EXIF.lerExif(new Uint8Array(await r.arrayBuffer()).subarray(0, LEITURA_EXIF));
+  });
+  metas.set(e.arquivo, p);
+  p.catch(() => metas.delete(e.arquivo));   // tenta de novo na proxima vez
+  return p;
+}
+
+const num = (x, casas = 0) => x.toLocaleString('pt-BR', { maximumFractionDigits: casas });
+const RUMOS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+const rumo = (graus) => RUMOS[Math.round((((graus % 360) + 360) % 360) / 45) % 8];
+const coordenadas = (g) => `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`;
+
+function resumoMeta(m) {
+  if (m === undefined) return '';
+  if (!m) return 'Sem metadados';
+  return [window.EXIF.aparelho(m) || 'Aparelho não informado', m.gps ? 'com GPS' : 'sem GPS'].join(' · ');
+}
+
+function linkMapa(texto, url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.textContent = texto;
+  return a;
+}
+
+function linhasMeta(m) {
+  if (m === undefined) return [['Metadados', 'A foto não está mais no servidor']];
+  if (!m) return [['Metadados', 'Nenhum (enviada antes da autorização ou sem EXIF)']];
+  const g = m.gps;
+  let local = 'Sem GPS';
+  if (g) {
+    local = document.createDocumentFragment();
+    local.append(coordenadas(g),
+      linkMapa('Google Maps', `https://www.google.com/maps/search/?api=1&query=${g.lat},${g.lon}`),
+      linkMapa('OpenStreetMap', `https://www.openstreetmap.org/?mlat=${g.lat}&mlon=${g.lon}#map=19/${g.lat}/${g.lon}`));
+  }
+  const exp = m.exposicao && (m.exposicao < 1 ? `1/${Math.round(1 / m.exposicao)} s` : `${num(m.exposicao, 1)} s`);
+  const camera = [m.abertura && `f/${num(m.abertura, 1)}`, exp, m.iso && `ISO ${m.iso}`, m.focal && `${num(m.focal, 1)} mm`]
+    .filter(Boolean).join(' · ');
+  return [
+    ['Aparelho', window.EXIF.aparelho(m) || 'Não informado'],
+    ['Tirada em', m.tiradaEm ? formatoData.format(m.tiradaEm) + (m.fuso ? ` (UTC${m.fuso})` : '') : 'Não informado'],
+    ['Localização', local],
+    g?.precisao != null && ['Precisão', `± ${num(g.precisao)} m`],
+    g?.altitude != null && ['Altitude', `${num(g.altitude)} m`],
+    g?.direcao != null && ['Direção', `${num(g.direcao)}° (${rumo(g.direcao)})`],
+    camera && ['Câmera', camera],
+    m.lente && ['Lente', m.lente],
+    m.software && ['Software', m.software],
+  ].filter(Boolean);
+}
+
+function preencherLista(dl, linhas) {
+  dl.replaceChildren(...linhas.flatMap(([a, b]) => {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = a;
+    dd.append(b);
+    return [dt, dd];
+  }));
+}
+
+// ---------------------------------------------------------------- relatorio (CSV)
+
+// Texto vindo do publico: impede que o Excel execute como formula um valor iniciado por = + - @.
+const celula = (v) => {
+  let s = String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+  if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  return /[";]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const dataIso = (d) => {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+$('#relatorio').addEventListener('click', async () => {
+  const lista = filtrados();
+  const st = $('#status');
+  if (!lista.length) { avisar(st, 'Nenhuma foto neste filtro.', true); return; }
+  $('#relatorio').disabled = true;
+  try {
+    for (let i = 0; i < lista.length; i += 100) await assinar(lista.slice(i, i + 100));
+    let prontas = 0;
+    const lidos = await Promise.all(lista.map((e) => metadados(e)
+      .catch(() => 'erro')
+      .finally(() => avisar(st, `Lendo metadados: ${++prontas} de ${lista.length}…`))));
+    const cab = ['codigo', 'id', 'situacao', 'recebida_em', 'sinais', 'regiao', 'bairro', 'obs_triagem',
+      'metadados', 'aparelho', 'tirada_em', 'fuso', 'latitude', 'longitude', 'precisao_m', 'altitude_m',
+      'direcao_graus', 'abertura', 'exposicao_s', 'iso', 'focal_mm', 'lente', 'software'];
+    const linhas = lista.map((e, i) => {
+      const m = lidos[i], g = m?.gps;
+      const estado = m === 'erro' ? 'erro ao ler' : m === undefined ? 'sem foto' : m ? 'sim' : 'nao';
+      const ok = m && m !== 'erro';
+      return [codigo(e), e.id, situacao(e), dataIso(new Date(e.criado_em)), e.sinais.join(','), ZONAS[e.zona] || '',
+        e.bairro, e.obs_triagem, estado,
+        ok ? window.EXIF.aparelho(m) : '', ok && m.tiradaEm ? dataIso(m.tiradaEm) : '', ok ? m.fuso : '',
+        g ? g.lat.toFixed(6) : '', g ? g.lon.toFixed(6) : '', g?.precisao?.toFixed(1) ?? '',
+        g?.altitude?.toFixed(1) ?? '', g?.direcao?.toFixed(0) ?? '',
+        ok ? m.abertura ?? '' : '', ok ? m.exposicao ?? '' : '', ok ? m.iso ?? '' : '', ok ? m.focal ?? '' : '',
+        ok ? m.lente : '', ok ? m.software : ''].map(celula).join(';');
+    });
+    // ";" e BOM: o Excel em portugues abre direto, com acentos
+    const csv = '\ufeff' + [cab.join(';'), ...linhas].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `clapr-envios-${dataIso(new Date()).slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    const erros = lidos.filter((m) => m === 'erro').length;
+    avisar(st, `Relatório com ${fotos(lista.length)} baixado.${erros ? ` Não foi possível ler os metadados de ${fotos(erros)}.` : ''}`, Boolean(erros));
+  } catch (e) {
+    tratarErro(e, st);
+  } finally {
+    $('#relatorio').disabled = false;
+  }
+});
 
 // ---------------------------------------------------------------- lista
 
@@ -246,7 +389,10 @@ function cartao(e) {
   const local = [ZONAS[e.zona], e.bairro].filter(Boolean).join(', ');
   nota.textContent = [formatoData.format(new Date(e.criado_em)), local, codigo(e),
     $('#f-codigo').value.trim() ? SITUACOES[situacao(e)] : ''].filter(Boolean).join(' · ');
-  b.append(quadro, titulo, nota);
+  const meta = document.createElement('span');
+  meta.className = 'nota meta';
+  metadados(e).then((m) => { meta.textContent = resumoMeta(m); }).catch(() => { /* fica sem a linha */ });
+  b.append(quadro, titulo, nota, meta);
   b.addEventListener('click', () => abrir(e));
   li.append(b);
   return li;
@@ -324,11 +470,8 @@ async function abrir(e) {
     ['Recebida em', formatoData.format(new Date(e.criado_em))],
     ['Região', ZONAS[e.zona] || 'Não informada'], ['Bairro', e.bairro || 'Não informado'],
     ['Tamanho', e.largura && e.altura ? `${e.largura} × ${e.altura} px` : 'Não informado']];
-  $('#d-info').replaceChildren(...info.flatMap(([a, b]) => {
-    const dt = document.createElement('dt'), dd = document.createElement('dd');
-    dt.textContent = a; dd.textContent = b;
-    return [dt, dd];
-  }));
+  preencherLista($('#d-info'), info);
+  preencherLista($('#d-exif'), [['Metadados', 'Lendo…']]);
   for (const c of document.querySelectorAll('[name="d-sinais"]')) c.checked = e.sinais.includes(c.value);
   $('#d-obs').value = e.obs_triagem || '';
   const importada = situacao(e) === 'importada';
@@ -356,6 +499,11 @@ async function abrir(e) {
     }
     img.hidden = !url;
     $('#d-sem-foto').hidden = Boolean(url);
+    metadados(e).then((m) => { if (atual === e) preencherLista($('#d-exif'), linhasMeta(m)); })
+      .catch((erro) => {
+        console.error(erro);
+        if (atual === e) preencherLista($('#d-exif'), [['Metadados', 'Não foi possível ler']]);
+      });
   } catch (erro) {
     tratarErro(erro, $('#d-status'));
   }

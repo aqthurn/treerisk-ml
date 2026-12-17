@@ -37,6 +37,7 @@ textarea { resize: vertical; }
 .cartao img { width: 100%; height: 100%; object-fit: cover; }
 .cartao:hover .quadro { outline: 2px solid var(--verde); outline-offset: 2px; }
 .cartao strong { display: block; margin-top: 8px; line-height: 1.35; }
+.cartao .meta:empty { display: none; }
 .cartao .nota { display: block; line-height: 1.4; overflow-wrap: anywhere; }
 .vazio { padding: 48px 0; color: var(--suave); }
 .mais { margin-top: 32px; }
@@ -49,9 +50,12 @@ dialog::backdrop { background: rgba(10, 18, 14, .72); }
 .d-dados { overflow-y: auto; padding: 20px 24px; }
 .d-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .d-topo h2 { margin: 0; font-size: 24px; }
-#d-info { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 12px 0 20px; font-size: 16px; }
-#d-info dt { color: var(--suave); }
-#d-info dd { margin: 0; overflow-wrap: anywhere; }
+#d-info, #d-exif { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 12px 0 20px; font-size: 16px; }
+#d-info dt, #d-exif dt { color: var(--suave); }
+#d-info dd, #d-exif dd { margin: 0; overflow-wrap: anywhere; }
+.d-sub { font-size: 16px; margin: 0; }
+#d-exif { margin-top: 6px; }
+#d-exif a { margin-left: 10px; }
 .d-dados .campo { margin-bottom: 16px; }
 .d-dados .opcao { min-height: 36px; }
 .d-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
