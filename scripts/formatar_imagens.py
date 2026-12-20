@@ -129,6 +129,12 @@ def _carregar_mapeamento_existente() -> list[dict]:
         return list(csv.DictReader(f))
 
 
+def _origem(src: Path) -> str:
+    """Pasta e nome do arquivo de origem ('cavidades/IMG_1234.jpg'): mostra de onde
+    a foto veio sem publicar o caminho da máquina (que traz o nome de usuário)."""
+    return f'{src.parent.name}/{src.name}' if src.parent.name else src.name
+
+
 def _salvar_mapeamento(linhas: list[dict]) -> None:
     campos = ['original', 'nome_anterior', 'nome_novo', 'obs']
     with open(MAPEAMENTO, 'w', newline='', encoding='utf-8') as f:
@@ -205,7 +211,7 @@ def formatar(pasta_entrada: Path, inicio: int | None = None, mover: bool = False
                 obs += ', tem label, mantida'
             print(f"  DUP  {src.name} -> ja existe como {existente.name} (dist {dist})")
             mapeamento.append({
-                'original':      str(src),
+                'original':      _origem(src),
                 'nome_anterior': src.name,
                 'nome_novo':     existente.name,
                 'obs':           obs,
@@ -252,7 +258,7 @@ def formatar(pasta_entrada: Path, inicio: int | None = None, mover: bool = False
         hashes[destino.resolve()] = h
 
         mapeamento.append({
-            'original':      str(src),
+            'original':      _origem(src),
             'nome_anterior': src.name,
             'nome_novo':     nome_novo,
             'obs':           obs,
