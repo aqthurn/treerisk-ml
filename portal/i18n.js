@@ -84,7 +84,7 @@
     'sobre.p2': 'We photograph trees on the streets of São Paulo and mark each sign with a box, as in the photos on this page. With these images we train computer vision models that find the signs on their own, to support the inspection of urban trees. The dataset and the code are in a public repository.',
     'sobre.p3': 'The model is a research tool. It does not replace an assessment by a qualified professional.',
     'sobre.n1': '<strong>4</strong> classes of signs',
-    'sobre.n2': '<strong>265</strong> annotated photos (Dec 2026)',
+    'sobre.n2': '<strong>229</strong> annotated photos (Dec 2026)',
     'sobre.n3': '<strong>2</strong> universities',
     'sobre.equipe': 'Team',
     'sobre.contato': 'Contact',
