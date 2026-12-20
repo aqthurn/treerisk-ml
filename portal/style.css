@@ -45,6 +45,12 @@ p { margin: 0 0 14px; max-width: 58ch; text-wrap: pretty; }
 .topo strong { font-size: 19px; }
 .topo a { color: var(--suave); padding: 10px 0; }
 .topo a:hover { color: var(--tinta); }
+.topo-nav { display: flex; align-items: center; gap: 4px 22px; }
+.idiomas { display: inline-flex; border: 1px solid var(--linha); border-radius: 6px; padding: 2px; }
+.idiomas button { font: 600 14px/1 "Barlow", system-ui, sans-serif; letter-spacing: .04em; min-width: 40px; min-height: 36px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--suave); cursor: pointer; }
+.idiomas button:hover { color: var(--tinta); }
+.idiomas button[aria-pressed="true"] { background: var(--verde); color: #fff; }
+@media (max-width: 560px) { .topo-repo { display: none; } }
 main > section { padding-top: clamp(48px, 7vw, 88px); padding-bottom: clamp(48px, 7vw, 88px); }
 
 /* ---------- topo com a foto anotada ---------- */
@@ -148,6 +154,20 @@ select:hover, input[type="text"]:hover { border-color: var(--tinta); }
 .priv strong { display: block; color: var(--tinta); margin-bottom: 4px; }
 @media (max-width: 760px) { .priv { grid-template-columns: minmax(0, 1fr); } }
 section[aria-labelledby="t-priv"] { border-top: 1px solid var(--linha); }
+
+/* ---------- sobre nos ---------- */
+.sobre { background: var(--cinza); }
+.sobre-grade { display: grid; gap: 40px 64px; }
+@media (min-width: 900px) { .sobre-grade { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); } .sobre-lado { padding-top: 54px; } }
+.sobre .lead { margin-top: 0; }
+.sobre .nota { margin-bottom: 28px; }
+.numeros { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; max-width: 640px; }
+.numeros li { border-top: 3px solid var(--verde); padding-top: 10px; color: var(--suave); font-size: 15px; line-height: 1.35; }
+.numeros strong { display: block; color: var(--tinta); font-size: clamp(24px, 6vw, 30px); line-height: 1.1; margin-bottom: 4px; }
+.equipe { list-style: none; padding: 0; margin: 0 0 32px; white-space: normal; }
+.equipe li { padding: 9px 0; border-bottom: 1px solid var(--linha); }
+.equipe li:first-child { border-top: 1px solid var(--linha); }
+.contato-sobre { overflow-wrap: anywhere; }
 
 /* ---------- rodape ---------- */
 .rodape { background: var(--verde); color: #e3ece7; padding-top: 32px; padding-bottom: 36px; font-size: 15px; }

@@ -17,77 +17,84 @@
 
 <header class="topo">
   <strong translate="no">CLaP-R</strong>
-  <a id="link-repo" href="https://github.com/aqthurn/treerisk-ml">Código e dataset</a>
+  <nav class="topo-nav">
+    <a href="#sobre" data-i18n="topo.sobre">Sobre nós</a>
+    <a id="link-repo" class="topo-repo" href="https://github.com/aqthurn/treerisk-ml" data-i18n="topo.repo">Código e dataset</a>
+    <div class="idiomas" role="group" aria-label="Idioma" data-i18n-attr="aria-label=topo.idioma">
+      <button type="button" data-idioma="pt" lang="pt-BR" aria-label="Português" aria-pressed="true">PT</button>
+      <button type="button" data-idioma="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+    </div>
+  </nav>
 </header>
 
 <main>
 
   <section class="hero">
     <div class="hero-texto">
-      <h1>Fotos de árvores para pesquisa</h1>
-      <p class="lead">Estamos ampliando o <span translate="no">CLaP-R</span>, um conjunto aberto de imagens de árvores urbanas de São Paulo usado para treinar modelos de visão computacional. Se você encontrar uma árvore com algum dos sinais abaixo, fotografe e envie por esta página.</p>
+      <h1 data-i18n="hero.h1">Fotos de árvores para pesquisa</h1>
+      <p class="lead" data-i18n="hero.lead">Estamos ampliando o <span translate="no">CLaP-R</span>, um conjunto aberto de imagens de árvores urbanas de São Paulo usado para treinar modelos de visão computacional. Se você encontrar uma árvore com algum dos sinais abaixo, fotografe e envie por esta página.</p>
       <p class="acoes">
-        <a class="botao" href="#enviar">Enviar fotos</a>
-        <a class="link-sec" href="#sinais">O que fotografar</a>
+        <a class="botao" href="#enviar" data-i18n="hero.enviar">Enviar fotos</a>
+        <a class="link-sec" href="#sinais" data-i18n="hero.sinais">O que fotografar</a>
       </p>
-      <p class="emergencia"><strong>Risco imediato de queda?</strong> Ligue <a href="tel:156">156</a> (Prefeitura), <a href="tel:199">199</a> (Defesa Civil) ou <a href="tel:193">193</a> (Bombeiros). Esta página não é um canal de emergência.</p>
+      <p class="emergencia" data-i18n="hero.emergencia"><strong>Risco imediato de queda?</strong> Ligue <a href="tel:156">156</a> (Prefeitura), <a href="tel:199">199</a> (Defesa Civil) ou <a href="tel:193">193</a> (Bombeiros). Esta página não é um canal de emergência.</p>
     </div>
 
     <figure class="hero-foto">
       <div class="anotada">
-        <img src="img/topo_img_0179.jpg" alt="Base de uma árvore numa calçada de São Paulo, com caixas coloridas marcando cavidades no tronco, uma marca de poda, raízes expostas e a calçada quebrada pelas raízes" width="1000" height="1200" fetchpriority="high">
-        <span class="bx levantamento rotulo-dentro" style="left:49.2%;top:40.0%;width:50.3%;height:56.3%" data-l="levantamento de pavimento"></span>
-        <span class="bx raiz" style="left:0.0%;top:40.1%;width:49.4%;height:16.3%" data-l="raiz exposta"></span>
-        <span class="bx poda" style="left:58.3%;top:7.2%;width:9.8%;height:19.1%" data-l="poda"></span>
-        <span class="bx cavidade" style="left:28.4%;top:10.1%;width:10.8%;height:15.0%" data-l="cavidade"></span>
+        <img src="img/topo_img_0179.jpg" data-i18n-attr="alt=hero.alt" alt="Base de uma árvore numa calçada de São Paulo, com caixas coloridas marcando cavidades no tronco, uma marca de poda, raízes expostas e a calçada quebrada pelas raízes" width="1000" height="1200" fetchpriority="high">
+        <span class="bx levantamento rotulo-dentro" style="left:49.2%;top:40.0%;width:50.3%;height:56.3%" data-l="levantamento de pavimento" data-i18n-attr="data-l=classe.levantamento"></span>
+        <span class="bx raiz" style="left:0.0%;top:40.1%;width:49.4%;height:16.3%" data-l="raiz exposta" data-i18n-attr="data-l=classe.raiz"></span>
+        <span class="bx poda" style="left:58.3%;top:7.2%;width:9.8%;height:19.1%" data-l="poda" data-i18n-attr="data-l=classe.poda"></span>
+        <span class="bx cavidade" style="left:28.4%;top:10.1%;width:10.8%;height:15.0%" data-l="cavidade" data-i18n-attr="data-l=classe.cavidade"></span>
         <span class="bx cavidade" style="left:48.4%;top:28.5%;width:5.4%;height:13.6%"></span>
         <span class="bx cavidade" style="left:34.6%;top:31.1%;width:7.6%;height:8.1%"></span>
         <span class="bx cavidade" style="left:34.3%;top:23.3%;width:5.4%;height:6.3%"></span>
         <span class="bx cavidade" style="left:55.0%;top:27.2%;width:3.9%;height:5.2%"></span>
       </div>
-      <figcaption>Uma foto do dataset com as quatro classes anotadas.</figcaption>
+      <figcaption data-i18n="hero.legenda">Uma foto do dataset com as quatro classes anotadas.</figcaption>
     </figure>
   </section>
 
   <section id="sinais" aria-labelledby="t-sinais">
     <div class="cabeca">
-      <h2 id="t-sinais">O que fotografar</h2>
-      <p>Fotografe de perto e de dia, sem pessoas ou placas de carro no quadro. Não entre na rua para conseguir o ângulo.</p>
+      <h2 id="t-sinais" data-i18n="sinais.h2">O que fotografar</h2>
+      <p data-i18n="sinais.dica">Fotografe de perto e de dia, sem pessoas ou placas de carro no quadro. Não entre na rua para conseguir o ângulo.</p>
     </div>
     <div class="fotos">
       <figure>
         <div class="anotada">
-          <img src="img/cavidade.jpg" alt="Tronco com uma cavidade oval, marcada por uma caixa vermelha" loading="lazy" width="600" height="800">
+          <img src="img/cavidade.jpg" data-i18n-attr="alt=sinais.cavidade.alt" alt="Tronco com uma cavidade oval, marcada por uma caixa vermelha" loading="lazy" width="600" height="800">
           <span class="bx cavidade" style="left:44.9%;top:40.5%;width:17.7%;height:19.8%"></span>
         </div>
-        <figcaption><span class="cor cavidade"></span><strong>Cavidade</strong>Oco ou abertura no tronco ou nos galhos.</figcaption>
+        <figcaption data-i18n="sinais.cavidade"><span class="cor cavidade"></span><strong>Cavidade</strong>Oco ou abertura no tronco ou nos galhos.</figcaption>
       </figure>
       <figure>
         <div class="anotada">
-          <img src="img/levantamento_pavimento.jpg" alt="Calçada quebrada e levantada ao redor da base de uma árvore, marcada por uma caixa azul" loading="lazy" width="600" height="800">
+          <img src="img/levantamento_pavimento.jpg" data-i18n-attr="alt=sinais.levantamento.alt" alt="Calçada quebrada e levantada ao redor da base de uma árvore, marcada por uma caixa azul" loading="lazy" width="600" height="800">
           <span class="bx levantamento" style="left:30.7%;top:44.7%;width:63.5%;height:34.2%"></span>
           <span class="bx cavidade" style="left:58.2%;top:1.3%;width:7.6%;height:22.2%"></span>
           <span class="bx cavidade" style="left:68.6%;top:13.8%;width:3.7%;height:6.7%"></span>
         </div>
-        <figcaption><span class="cor levantamento"></span><strong>Levantamento de pavimento</strong>Calçada erguida ou quebrada pelas raízes.</figcaption>
+        <figcaption data-i18n="sinais.levantamento"><span class="cor levantamento"></span><strong>Levantamento de pavimento</strong>Calçada erguida ou quebrada pelas raízes.</figcaption>
       </figure>
       <figure>
         <div class="anotada">
-          <img src="img/poda.jpg" alt="Galho grosso cortado, com o anel de madeira exposto, marcado por uma caixa verde" loading="lazy" width="600" height="800">
+          <img src="img/poda.jpg" data-i18n-attr="alt=sinais.poda.alt" alt="Galho grosso cortado, com o anel de madeira exposto, marcado por uma caixa verde" loading="lazy" width="600" height="800">
           <span class="bx poda" style="left:22.0%;top:24.1%;width:58.1%;height:46.6%"></span>
           <span class="bx cavidade" style="left:87.0%;top:0.1%;width:8.4%;height:5.4%"></span>
         </div>
-        <figcaption><span class="cor poda"></span><strong>Poda</strong>Marca de corte de galho.</figcaption>
+        <figcaption data-i18n="sinais.poda"><span class="cor poda"></span><strong>Poda</strong>Marca de corte de galho.</figcaption>
       </figure>
       <figure>
         <div class="anotada">
-          <img src="img/raiz_exposta.jpg" alt="Raiz grossa saindo do solo junto ao meio-fio, marcada por uma caixa amarela" loading="lazy" width="600" height="800">
+          <img src="img/raiz_exposta.jpg" data-i18n-attr="alt=sinais.raiz.alt" alt="Raiz grossa saindo do solo junto ao meio-fio, marcada por uma caixa amarela" loading="lazy" width="600" height="800">
           <span class="bx raiz" style="left:9.2%;top:47.5%;width:40.4%;height:14.0%"></span>
           <span class="bx cavidade" style="left:69.6%;top:52.7%;width:4.7%;height:6.1%"></span>
           <span class="bx raiz" style="left:74.5%;top:50.0%;width:9.6%;height:12.4%"></span>
           <span class="bx cavidade" style="left:61.7%;top:15.9%;width:8.6%;height:11.1%"></span>
         </div>
-        <figcaption><span class="cor raiz"></span><strong>Raiz exposta</strong>Raiz grossa acima do solo.</figcaption>
+        <figcaption data-i18n="sinais.raiz"><span class="cor raiz"></span><strong>Raiz exposta</strong>Raiz grossa acima do solo.</figcaption>
       </figure>
     </div>
   </section>
@@ -95,15 +102,15 @@
   <section id="enviar" class="enviar" aria-labelledby="t-enviar">
     <div class="enviar-grade">
       <div>
-        <h2 id="t-enviar">Enviar fotos</h2>
-        <p id="aviso-config" class="erro" hidden>O envio está temporariamente indisponível.</p>
+        <h2 id="t-enviar" data-i18n="enviar.h2">Enviar fotos</h2>
+        <p id="aviso-config" class="erro" hidden data-i18n="enviar.indisponivel">O envio está temporariamente indisponível.</p>
 
         <form id="form" class="ficha" novalidate>
           <div class="campo">
-            <label for="fotos" class="rotulo">Fotos</label>
+            <label for="fotos" class="rotulo" data-i18n="enviar.fotos">Fotos</label>
             <label class="soltar" for="fotos">
-              <span>Escolher ou tirar fotos</span>
-              <span class="nota" id="ajuda-fotos">Até 10, de uma mesma árvore</span>
+              <span data-i18n="enviar.escolher">Escolher ou tirar fotos</span>
+              <span class="nota" id="ajuda-fotos" data-i18n="enviar.ajuda">Até 10, de uma mesma árvore</span>
               <input id="fotos" name="fotos" type="file" accept="image/*" multiple aria-describedby="ajuda-fotos erro-fotos">
             </label>
             <ul id="previas" class="previas" aria-live="polite"></ul>
@@ -111,44 +118,44 @@
           </div>
 
           <fieldset class="campo">
-            <legend class="rotulo">Sinais que aparecem <span class="nota">(opcional)</span></legend>
+            <legend class="rotulo" data-i18n="enviar.sinais">Sinais que aparecem <span class="nota">(opcional)</span></legend>
             <div class="opcoes">
-              <label class="opcao"><input type="checkbox" name="sinais" value="cavidade"> Cavidade</label>
-              <label class="opcao"><input type="checkbox" name="sinais" value="levantamento_pavimento"> Levantamento de pavimento</label>
-              <label class="opcao"><input type="checkbox" name="sinais" value="poda"> Poda</label>
-              <label class="opcao"><input type="checkbox" name="sinais" value="raiz_exposta"> Raiz exposta</label>
-              <label class="opcao"><input type="checkbox" name="sinais" value="nao_sei"> Não sei</label>
+              <label class="opcao"><input type="checkbox" name="sinais" value="cavidade"> <span data-i18n="enviar.op.cavidade">Cavidade</span></label>
+              <label class="opcao"><input type="checkbox" name="sinais" value="levantamento_pavimento"> <span data-i18n="enviar.op.levantamento">Levantamento de pavimento</span></label>
+              <label class="opcao"><input type="checkbox" name="sinais" value="poda"> <span data-i18n="enviar.op.poda">Poda</span></label>
+              <label class="opcao"><input type="checkbox" name="sinais" value="raiz_exposta"> <span data-i18n="enviar.op.raiz">Raiz exposta</span></label>
+              <label class="opcao"><input type="checkbox" name="sinais" value="nao_sei"> <span data-i18n="enviar.op.naosei">Não sei</span></label>
             </div>
           </fieldset>
 
           <div class="campo duas">
             <div>
-              <label for="zona" class="rotulo">Região <span class="nota">(opcional)</span></label>
+              <label for="zona" class="rotulo" data-i18n="enviar.regiao">Região <span class="nota">(opcional)</span></label>
               <select id="zona" name="zona">
-                <option value="">Não informar</option>
-                <option value="centro">Centro</option>
-                <option value="norte">Zona Norte</option>
-                <option value="sul">Zona Sul</option>
-                <option value="leste">Zona Leste</option>
-                <option value="oeste">Zona Oeste</option>
-                <option value="outro_municipio">Outro município</option>
+                <option value="" data-i18n="enviar.reg.nao">Não informar</option>
+                <option value="centro" data-i18n="enviar.reg.centro">Centro</option>
+                <option value="norte" data-i18n="enviar.reg.norte">Zona Norte</option>
+                <option value="sul" data-i18n="enviar.reg.sul">Zona Sul</option>
+                <option value="leste" data-i18n="enviar.reg.leste">Zona Leste</option>
+                <option value="oeste" data-i18n="enviar.reg.oeste">Zona Oeste</option>
+                <option value="outro_municipio" data-i18n="enviar.reg.outro">Outro município</option>
               </select>
             </div>
             <div>
-              <label for="bairro" class="rotulo">Bairro <span class="nota">(opcional)</span></label>
+              <label for="bairro" class="rotulo" data-i18n="enviar.bairro">Bairro <span class="nota">(opcional)</span></label>
               <input id="bairro" name="bairro" type="text" maxlength="60" autocomplete="off">
             </div>
           </div>
 
           <label class="opcao termo">
             <input id="consentimento" type="checkbox" required aria-describedby="erro-termo">
-            <span>Tirei estas fotos e autorizo o uso delas no <span translate="no">CLaP-R</span>, inclusive a publicação em repositório aberto sob a licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>. Elas não mostram pessoas identificáveis.</span>
+            <span data-i18n="enviar.termo">Tirei estas fotos e autorizo o uso delas no <span translate="no">CLaP-R</span>, inclusive a publicação em repositório aberto sob a licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY 4.0</a>. Elas não mostram pessoas identificáveis.</span>
           </label>
           <p id="erro-termo" class="erro-campo" hidden></p>
 
           <label class="opcao termo">
             <input id="autoriza-metadados" type="checkbox" required aria-describedby="erro-metadados">
-            <span>Autorizo enviar e publicar as fotos com os metadados originais, inclusive a localização GPS de onde foram tiradas, a data e o modelo do aparelho.</span>
+            <span data-i18n="enviar.metadados">Autorizo enviar e publicar as fotos com os metadados originais, inclusive a localização GPS de onde foram tiradas, a data e o modelo do aparelho.</span>
           </label>
           <p id="erro-metadados" class="erro-campo" hidden></p>
 
@@ -157,39 +164,76 @@
         </form>
 
         <div id="sucesso" class="ficha" hidden tabindex="-1">
-          <p><strong>Fotos recebidas. Obrigado.</strong></p>
-          <p>Código do envio: <span class="codigo" id="codigo"></span></p>
-          <p class="nota">Guarde o código: ele identifica o seu envio caso você queira pedir a remoção das fotos.</p>
-          <button id="novo-envio" class="botao botao-claro" type="button">Enviar outras fotos</button>
+          <p data-i18n="enviar.recebidas"><strong>Fotos recebidas. Obrigado.</strong></p>
+          <p><span data-i18n="enviar.codigo">Código do envio:</span> <span class="codigo" id="codigo"></span></p>
+          <p class="nota" data-i18n="enviar.guarde">Guarde o código: ele identifica o seu envio caso você queira pedir a remoção das fotos.</p>
+          <button id="novo-envio" class="botao botao-claro" type="button" data-i18n="enviar.outras">Enviar outras fotos</button>
         </div>
       </div>
 
-      <aside class="lateral" aria-label="Como funciona">
-        <h3>O que acontece depois</h3>
+      <aside class="lateral" aria-label="Como funciona" data-i18n-attr="aria-label=enviar.lateral">
+        <h3 data-i18n="enviar.depois">O que acontece depois</h3>
         <ol>
-          <li>O seu aparelho reduz as fotos antes de enviar, mantendo a localização GPS e os demais metadados.</li>
-          <li>A equipe faz a triagem e descarta fotos sem sinal visível.</li>
-          <li>As aprovadas são anotadas com caixas, como as desta página, e entram na próxima versão do dataset.</li>
+          <li data-i18n="enviar.depois1">O seu aparelho reduz as fotos antes de enviar, mantendo a localização GPS e os demais metadados.</li>
+          <li data-i18n="enviar.depois2">A equipe faz a triagem e descarta fotos sem sinal visível.</li>
+          <li data-i18n="enviar.depois3">As aprovadas são anotadas com caixas, como as desta página, e entram na próxima versão do dataset.</li>
         </ol>
       </aside>
     </div>
   </section>
 
   <section aria-labelledby="t-priv">
-    <h2 id="t-priv">Privacidade</h2>
+    <h2 id="t-priv" data-i18n="priv.h2">Privacidade</h2>
     <div class="priv">
-      <p><strong>O que guardamos.</strong> As fotos com os metadados originais, inclusive a localização GPS, os sinais marcados, a região e o bairro, se informados, e a data. Não pedimos nome, e-mail nem telefone.</p>
-      <p><strong>Quem vê.</strong> As fotos ficam num armazenamento privado da equipe até a triagem. As aprovadas são publicadas no dataset com a localização GPS e os demais metadados, mas sem o bairro nem a região informados aqui.</p>
-      <p><strong>Localização.</strong> A localização da foto mostra onde ela foi tirada. Não envie fotos tiradas em casa ou em outro lugar que você não queira divulgar, ou desligue a localização da câmera antes de fotografar.</p>
-      <p id="remocao"><strong>Remoção.</strong> Para pedir a remoção, informe o código do envio.</p>
+      <p data-i18n="priv.guardamos"><strong>O que guardamos.</strong> As fotos com os metadados originais, inclusive a localização GPS, os sinais marcados, a região e o bairro, se informados, e a data. Não pedimos nome, e-mail nem telefone.</p>
+      <p data-i18n="priv.quem"><strong>Quem vê.</strong> As fotos ficam num armazenamento privado da equipe até a triagem. As aprovadas são publicadas no dataset com a localização GPS e os demais metadados, mas sem o bairro nem a região informados aqui.</p>
+      <p data-i18n="priv.local"><strong>Localização.</strong> A localização da foto mostra onde ela foi tirada. Não envie fotos tiradas em casa ou em outro lugar que você não queira divulgar, ou desligue a localização da câmera antes de fotografar.</p>
+      <p id="remocao"><span data-i18n="priv.remocao"><strong>Remoção.</strong> Para pedir a remoção, informe o código do envio.</span><span class="contato" hidden> <span data-i18n="priv.escreva">Escreva para</span> <a class="email-contato"></a>.</span></p>
+    </div>
+  </section>
+
+  <section id="sobre" class="sobre" aria-labelledby="t-sobre">
+    <div class="sobre-grade">
+      <div>
+        <h2 id="t-sobre" data-i18n="sobre.h2">Sobre nós</h2>
+        <p class="lead" data-i18n="sobre.p1">O <span translate="no">CLaP-R</span> é um projeto de pesquisa da Universidade Paulista (UNIP) e da Universidade São Judas Tadeu (USJT). O nome vem das quatro classes do dataset: <strong>C</strong>avidade, <strong>L</strong>evantamento de pavimento, <strong>P</strong>oda e <strong>R</strong>aiz exposta.</p>
+        <p data-i18n="sobre.p2">Fotografamos árvores nas ruas de São Paulo e marcamos cada sinal com uma caixa, como nas fotos desta página. Com essas imagens treinamos modelos de visão computacional que localizam os sinais sozinhos, para apoiar a inspeção da arborização urbana. O dataset e o código ficam num repositório público.</p>
+        <p class="nota" data-i18n="sobre.p3">O modelo é uma ferramenta de pesquisa. Ele não substitui a avaliação de um profissional habilitado.</p>
+        <ul class="numeros">
+          <li data-i18n="sobre.n1"><strong>4</strong> classes de sinais</li>
+          <li data-i18n="sobre.n2"><strong>265</strong> fotos anotadas (dez/2026)</li>
+          <li data-i18n="sobre.n3"><strong>2</strong> universidades</li>
+        </ul>
+      </div>
+
+      <div class="sobre-lado">
+        <h3 data-i18n="sobre.equipe">Equipe</h3>
+        <ul class="equipe" translate="no">
+          <li>Arthur Nascimento Nabas de Oliveira</li>
+          <li>Bruno Galvani Thezolin</li>
+          <li>Brunno Nepomuceno</li>
+          <li>Danilo Maranha</li>
+          <li>Gustavo Milano de Souza</li>
+          <li>Igor de Souza Bueno</li>
+          <li>Mariana Lopes Francisco</li>
+          <li>Sidny de Almeida Molina Pereira</li>
+        </ul>
+
+        <h3 data-i18n="sobre.contato">Contato</h3>
+        <p class="contato-sobre">
+          <span class="contato" hidden><a class="email-contato"></a><br></span>
+          <a class="link-repo" href="https://github.com/aqthurn/treerisk-ml" data-i18n="sobre.repo">Repositório no GitHub</a>
+        </p>
+      </div>
     </div>
   </section>
 
 </main>
 
 <footer class="rodape">
-  <p><span translate="no">CLaP-R</span> é uma pesquisa da Universidade Paulista (UNIP) e da Universidade São Judas Tadeu (USJT).</p>
+  <p data-i18n="rodape"><span translate="no">CLaP-R</span> é uma pesquisa da Universidade Paulista (UNIP) e da Universidade São Judas Tadeu (USJT).</p>
 </footer>
 
+<script src="i18n.js"></script>
 </body>
 </html>

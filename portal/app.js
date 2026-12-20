@@ -14,6 +14,8 @@ const BUCKET = 'envios';
 const TABELA = 'envios';
 
 const $ = (sel) => document.querySelector(sel);
+// Textos na lingua escolhida (i18n.js). Sem ele, cai no portugues embutido abaixo.
+const t = (chave, valores) => (window.I18N ? window.I18N.t(chave, valores) : chave);
 const form = $('#form');
 const inputFotos = $('#fotos');
 const listaPrevias = $('#previas');
@@ -48,13 +50,13 @@ if (!configurado || chaveInsegura) {
   }
 }
 if (CFG.contato) {
-  const dd = $('#remocao');
-  const a = document.createElement('a');
-  a.href = `mailto:${CFG.contato}`;
-  a.textContent = CFG.contato;
-  dd.append(' Escreva para ', a, '.');
+  document.querySelectorAll('.email-contato').forEach((a) => {
+    a.href = `mailto:${CFG.contato}`;
+    a.textContent = CFG.contato;
+  });
+  document.querySelectorAll('.contato').forEach((el) => { el.hidden = false; });
 }
-if (CFG.repositorio) $('#link-repo').href = CFG.repositorio;
+if (CFG.repositorio) document.querySelectorAll('#link-repo, .link-repo').forEach((a) => { a.href = CFG.repositorio; });
 
 function cabecalhos(extra = {}) {
   const h = { apikey: CFG.supabaseKey, ...extra };
@@ -148,7 +150,7 @@ async function processar(arquivo) {
   } catch {
     const heic = /\.hei[cf]$/i.test(arquivo.name) || /hei[cf]/i.test(arquivo.type);
     return { id, blob: null, largura: 0, altura: 0, url: '',
-      erro: heic ? 'HEIC não suportado neste navegador. Exporte como JPG.' : 'Formato não reconhecido.' };
+      erro: heic ? 'heic' : 'formato' };   // chave do texto: a mensagem segue o idioma
   }
   const w0 = fonte.width, h0 = fonte.height;
   const escala = Math.min(1, LADO_MAX / Math.max(w0, h0));
@@ -160,7 +162,7 @@ async function processar(arquivo) {
   if (fonte.close) fonte.close();
 
   const reduzida = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', QUALIDADE));
-  if (!reduzida) return { id, blob: null, largura: 0, altura: 0, url: '', erro: 'Falha ao processar a foto.' };
+  if (!reduzida) return { id, blob: null, largura: 0, altura: 0, url: '', erro: 'falha' };
   let blob = reduzida;
   try {
     blob = await comMetadados(reduzida, blocosDeMetadados(new Uint8Array(await arquivo.arrayBuffer())));
@@ -175,16 +177,16 @@ function desenharPrevias() {
     const li = document.createElement('li');
     if (f.erro) {
       li.className = 'falhou';
-      li.textContent = f.erro;
+      li.textContent = t(`erro.${f.erro}`);
     } else {
       const img = document.createElement('img');
       img.src = f.url;
-      img.alt = 'Prévia da foto selecionada';
+      img.alt = t('previa.alt');
       li.append(img);
       if (Math.min(f.largura, f.altura) < LADO_MIN_AVISO) {
         const nota = document.createElement('span');
         nota.className = 'nota';
-        nota.textContent = 'baixa resolução';
+        nota.textContent = t('previa.baixa');
         li.append(nota);
       }
     }
@@ -192,7 +194,7 @@ function desenharPrevias() {
     rm.type = 'button';
     rm.className = 'remover';
     rm.textContent = '×';
-    rm.setAttribute('aria-label', 'Remover esta foto');
+    rm.setAttribute('aria-label', t('previa.remover'));
     rm.disabled = enviando;
     rm.addEventListener('click', () => {
       if (f.url) URL.revokeObjectURL(f.url);
@@ -208,8 +210,7 @@ inputFotos.addEventListener('change', async () => {
   const novos = [...inputFotos.files];
   inputFotos.value = '';
   const vagas = Math.max(0, MAX_FOTOS - fotos.length - carregando);
-  if (novos.length > vagas) erroCampo('fotos', `O limite é de ${MAX_FOTOS} fotos por envio. As excedentes ficaram de fora; envie-as num segundo envio.`);
-  else erroCampo('fotos', '');
+  erroCampo('fotos', novos.length > vagas ? () => t('campo.limite', { max: MAX_FOTOS }) : '');
   const aceitos = novos.slice(0, vagas);
   if (!aceitos.length) return;
   carregando += aceitos.length;
@@ -219,7 +220,7 @@ inputFotos.addEventListener('change', async () => {
       fotos.push(await processar(arq));
     } catch (e) {
       console.error(e);
-      fotos.push({ id: '', blob: null, largura: 0, altura: 0, url: '', erro: 'Falha ao processar a foto.' });
+      fotos.push({ id: '', blob: null, largura: 0, altura: 0, url: '', erro: 'falha' });
     }
     carregando--;
     atualizarBotao();
@@ -229,8 +230,12 @@ inputFotos.addEventListener('change', async () => {
 
 // ---------------------------------------------------------------- envio
 
+// Status e erros guardam uma funcao que monta o texto: ao trocar de idioma eles
+// sao montados de novo, ja traduzidos.
+let statusAtual = { texto: () => '', erro: false };
 function mostrarStatus(texto, erro = false) {
-  status.textContent = texto;
+  statusAtual = { texto: typeof texto === 'function' ? texto : () => texto, erro };
+  status.textContent = statusAtual.texto();
   status.classList.toggle('erro', erro);
 }
 
@@ -238,14 +243,19 @@ function mostrarStatus(texto, erro = false) {
 // clicava cedo demais mandava so as fotos que ja tinham ficado prontas.
 function atualizarBotao() {
   botao.disabled = !configurado || chaveInsegura || enviando || carregando > 0;
-  botao.textContent = carregando > 0 ? 'Carregando fotos…' : 'Enviar fotos';
+  botao.textContent = carregando > 0 ? t('botao.carregando') : t('botao.enviar');
   inputFotos.disabled = enviando;
 }
 
 const CONTROLES = { fotos: inputFotos, termo: $('#consentimento'), metadados: $('#autoriza-metadados') };
 
+const errosAtuais = {};
+
 // Erro exibido logo abaixo do campo a que se refere ('fotos', 'termo' ou 'metadados').
+// texto: '' para limpar, ou uma funcao que devolve a mensagem na lingua atual.
 function erroCampo(campo, texto) {
+  errosAtuais[campo] = texto;
+  if (typeof texto === 'function') texto = texto();
   const el = $(`#erro-${campo}`);
   el.textContent = texto;
   el.hidden = !texto;
@@ -316,9 +326,9 @@ form.addEventListener('submit', async (ev) => {
   const semFoto = !validas.length;
   const semTermo = !CONTROLES.termo.checked;
   const semMetadados = !CONTROLES.metadados.checked;
-  erroCampo('fotos', semFoto ? 'Escolha pelo menos uma foto em JPG, PNG ou outro formato de imagem comum.' : '');
-  erroCampo('termo', semTermo ? 'Marque esta caixa para autorizar o uso das fotos.' : '');
-  erroCampo('metadados', semMetadados ? 'Marque esta caixa para autorizar o envio com a localização e os metadados.' : '');
+  erroCampo('fotos', semFoto ? () => t('campo.semfoto') : '');
+  erroCampo('termo', semTermo ? () => t('campo.termo') : '');
+  erroCampo('metadados', semMetadados ? () => t('campo.metadados') : '');
   if (semFoto || semTermo || semMetadados) {
     mostrarStatus('');
     CONTROLES[semFoto ? 'fotos' : semTermo ? 'termo' : 'metadados'].focus();   // foca o primeiro erro
@@ -338,7 +348,7 @@ form.addEventListener('submit', async (ev) => {
   desenharPrevias();   // trava os botoes de remover durante o envio
   let falhas = 0, recusadas = 0;
   for (let i = 0; i < validas.length; i++) {
-    mostrarStatus(`Enviando foto ${i + 1} de ${validas.length}…`);
+    mostrarStatus(() => t('status.enviando', { i: i + 1, n: validas.length }));
     try {
       await enviarFoto(validas[i], meta);
       URL.revokeObjectURL(validas[i].url);
@@ -356,14 +366,15 @@ form.addEventListener('submit', async (ev) => {
   const codigo = meta.lote.slice(0, 8).toUpperCase();
 
   if (falhas) {
-    const quantas = falhas === 1 ? '1 foto não pôde ser enviada' : `${falhas} fotos não puderam ser enviadas`;
-    const conselho = recusadas
-      ? 'O portal não está aceitando novas fotos agora. Tente de novo mais tarde, sem fechar esta página.'
-      : 'Verifique a conexão e toque em “Enviar fotos” de novo; as que já foram enviadas não serão repetidas.';
-    // As que chegaram ja estao com a equipe: a pessoa precisa do codigo mesmo se desistir das outras.
-    const chegaram = !recebidas ? ''
-      : ` ${recebidas === 1 ? '1 foto já foi recebida' : `${recebidas} fotos já foram recebidas`}. Guarde o código do envio: ${codigo}.`;
-    mostrarStatus(`${quantas}. ${conselho}${chegaram}`, true);
+    const chegaramAgora = recebidas;
+    mostrarStatus(() => {
+      const quantas = falhas === 1 ? t('status.falha1') : t('status.falhaN', { n: falhas });
+      const conselho = recusadas ? t('status.recusado') : t('status.conexao');
+      // As que chegaram ja estao com a equipe: a pessoa precisa do codigo mesmo se desistir das outras.
+      const chegaram = !chegaramAgora ? ''
+        : ` ${chegaramAgora === 1 ? t('status.chegou1') : t('status.chegouN', { n: chegaramAgora })}. ${t('status.guarde', { codigo })}`;
+      return `${quantas}. ${conselho}${chegaram}`;
+    }, true);
     return;
   }
   mostrarStatus('');
@@ -385,3 +396,14 @@ $('#novo-envio').addEventListener('click', () => {
   form.hidden = false;
   inputFotos.focus();
 });
+
+// Troca de idioma com a pagina em uso: redesenha o que o app.js escreveu.
+if (window.I18N) {
+  window.I18N.aoMudar(() => {
+    atualizarBotao();
+    desenharPrevias();
+    for (const [campo, texto] of Object.entries(errosAtuais)) erroCampo(campo, texto);
+    mostrarStatus(statusAtual.texto, statusAtual.erro);
+  });
+}
+atualizarBotao();   // texto do botao ja na lingua escolhida
