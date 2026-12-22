@@ -88,7 +88,6 @@
     'sobre.pima.h3': 'From the same group: <span translate="no">PIMA</span>',
     'sobre.pima.p': 'Part of the team also built <span translate="no">PIMA</span>, a platform that brings environmental data from five free APIs into a single dashboard: current weather, forecast, air quality, wildfire hotspots and a map. The <span translate="no">PIMA</span> paper was named the <strong>3rd best short paper at WCAMA 2026</strong>, the workshop on computing applied to the environment at the Brazilian Computer Society Congress, in Gramado, Brazil.',
     'sobre.pima.artigo': 'Read the paper (in Portuguese)',
-    'sobre.pima.site': 'Open the platform',
     'sobre.n3': '<strong>2</strong> universities',
     'sobre.equipe': 'Team',
     'sobre.contato': 'Contact',
