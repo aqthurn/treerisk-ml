@@ -168,6 +168,10 @@ section[aria-labelledby="t-priv"] { border-top: 1px solid var(--linha); }
 .equipe li { padding: 9px 0; border-bottom: 1px solid var(--linha); }
 .equipe li:first-child { border-top: 1px solid var(--linha); }
 .contato-sobre { overflow-wrap: anywhere; }
+.pima { margin-top: 40px; padding-top: 28px; border-top: 1px solid var(--linha); max-width: 640px; }
+.pima p { margin: 0 0 12px; }
+.links-pima { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.links-pima a { font-weight: 700; padding: 10px 0; }
 
 /* ---------- rodape ---------- */
 .rodape { background: var(--verde); color: #e3ece7; padding-top: 32px; padding-bottom: 36px; font-size: 15px; }

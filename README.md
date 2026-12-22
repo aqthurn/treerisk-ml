@@ -8,7 +8,7 @@ Projeto de pesquisa da Universidade Paulista (UNIP) e da Universidade São Judas
 Tadeu (USJT).
 
 - **Enviar fotos:** <https://aqthurn.github.io/treerisk-ml/> (português e inglês)
-- **Situação (dez/2026):** 229 fotos anotadas, crescendo com os envios do público.
+- **Situação (dez/2026):** em crescimento, com os envios do público.
 
 > **In English.** CLaP-R is an open dataset of urban tree photos from São Paulo,
 > Brazil, annotated with bounding boxes for four signs (cavity, pavement uplift,
